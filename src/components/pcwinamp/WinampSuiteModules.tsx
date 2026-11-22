@@ -1222,10 +1222,47 @@ export const WinampPlaylistModule: React.FC<WinampPlaylistModuleProps> = React.m
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [cursorTrackId, setCursorTrackId] = useState<string>(activeTrackId);
+  const [sortKey, setSortKey] = useState<'original' | 'title' | 'artist' | 'duration'>('original');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [sortMenuOpen, setSortMenuOpen] = useState(false);
 
   useEffect(() => {
     setCursorTrackId(activeTrackId);
   }, [activeTrackId]);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(`maxyoutify_winamp_sort_v1_${activeTrackId}`);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.sortKey && parsed.sortDir) {
+          setSortKey(parsed.sortKey);
+          setSortDir(parsed.sortDir);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, [activeTrackId]);
+
+  const saveSortPref = (key: 'original' | 'title' | 'artist' | 'duration', dir: 'asc' | 'desc') => {
+    setSortKey(key);
+    setSortDir(dir);
+    setSortMenuOpen(false);
+    try {
+      localStorage.setItem(`maxyoutify_winamp_sort_v1_${activeTrackId}`, JSON.stringify({ sortKey: key, sortDir: dir }));
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleHeaderClick = (key: 'title' | 'artist' | 'duration') => {
+    if (sortKey === key) {
+      saveSortPref(key, sortDir === 'asc' ? 'desc' : 'asc');
+    } else {
+      saveSortPref(key, 'asc');
+    }
+  };
 
   const validTracks = useMemo(
     () => tracks.filter((t) => t.id !== 'standby-empty' && t.durationSec > 0),
@@ -1238,11 +1275,39 @@ export const WinampPlaylistModule: React.FC<WinampPlaylistModuleProps> = React.m
     return map;
   }, [validTracks]);
 
+  const sortedTracks = useMemo(() => {
+    const list = [...validTracks];
+    if (sortKey === 'original') return list;
+
+    const stripThe = (str: string) => {
+      const trimmed = (str || '').trim().toLowerCase();
+      return trimmed.startsWith('the ') ? trimmed.slice(4).trim() : trimmed;
+    };
+
+    list.sort((a, b) => {
+      let res = 0;
+      if (sortKey === 'title') {
+        const at = stripThe(a.title);
+        const bt = stripThe(b.title);
+        res = at.localeCompare(bt, undefined, { sensitivity: 'accent' });
+      } else if (sortKey === 'artist') {
+        const aa = stripThe(a.artist);
+        const ba = stripThe(b.artist);
+        res = aa.localeCompare(ba, undefined, { sensitivity: 'accent' });
+      } else if (sortKey === 'duration') {
+        res = (a.durationSec || 0) - (b.durationSec || 0);
+      }
+      return sortDir === 'asc' ? res : -res;
+    });
+
+    return list;
+  }, [validTracks, sortKey, sortDir]);
+
   const filteredTracks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return validTracks;
-    return validTracks.filter((tr) => tr.title.toLowerCase().includes(q));
-  }, [validTracks, searchQuery]);
+    if (!q) return sortedTracks;
+    return sortedTracks.filter((tr) => tr.title.toLowerCase().includes(q));
+  }, [sortedTracks, searchQuery]);
 
   const totalSec = useMemo(() => sumPlaylistDurationSec(validTracks), [validTracks]);
 
@@ -1334,6 +1399,34 @@ export const WinampPlaylistModule: React.FC<WinampPlaylistModuleProps> = React.m
         </div>
       </div>
 
+      {/* Thin Header Row */}
+      <div className="bg-[#11131C] border-b border-[#2B2F44] px-1.5 py-1 flex items-center justify-between font-mono text-[9px] font-bold text-[#E6C245] shrink-0 select-none">
+        <button
+          type="button"
+          onClick={() => handleHeaderClick('title')}
+          className="flex items-center gap-1 hover:text-white cursor-pointer truncate text-left"
+        >
+          <span># Title</span>
+          {sortKey === 'title' && <span>{sortDir === 'asc' ? '▲' : '▼'}</span>}
+        </button>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => handleHeaderClick('artist')}
+            className="hover:text-white cursor-pointer hidden sm:inline-block"
+          >
+            Artist {sortKey === 'artist' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
+          </button>
+          <button
+            type="button"
+            onClick={() => handleHeaderClick('duration')}
+            className="hover:text-white cursor-pointer tabular-nums"
+          >
+            Time {sortKey === 'duration' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
+          </button>
+        </div>
+      </div>
+
       {/* Black High-Contrast Monospaced Song-Titles-Only Listing (#0000FF Selection Highlight) */}
       <div className="pcw-winamp-scroll flex-1 min-h-0 bg-[#000000] border border-[#0D0E17] shadow-[inset_1px_1px_3px_rgba(0,0,0,0.95),1px_1px_0_rgba(108,112,143,0.3)] overflow-y-auto px-1 py-1">
         {validTracks.length === 0 ? (
@@ -1374,9 +1467,9 @@ export const WinampPlaylistModule: React.FC<WinampPlaylistModuleProps> = React.m
         )}
       </div>
 
-      {/* Bottom Action Footer: Play, Enqueue, Play all, Enqueue all + Timer */}
+      {/* Bottom Action Footer: Play, Enqueue, Play all, Enqueue all + Sort + ADD + Timer */}
       <div className="mt-[4px] flex flex-wrap items-center justify-between gap-1 shrink-0">
-        <div className="flex items-center gap-[3px] flex-wrap">
+        <div className="relative flex items-center gap-[3px] flex-wrap">
           <button
             type="button"
             onClick={handlePlaySelected}
@@ -1400,11 +1493,51 @@ export const WinampPlaylistModule: React.FC<WinampPlaylistModuleProps> = React.m
           </button>
           <button
             type="button"
-            onClick={onOpenSpotifyModal}
-            className="hidden sm:inline-flex items-center pcw-winamp-btn h-[19px] px-2 font-mono text-[8px] font-bold cursor-pointer"
+            onClick={() => setSortMenuOpen((prev) => !prev)}
+            className="pcw-winamp-btn h-[19px] px-2 font-mono text-[8px] font-bold text-[#E6C245] cursor-pointer"
           >
-            Enqueue all
+            Sort ▾
           </button>
+          {sortMenuOpen && (
+            <div className="absolute left-0 bottom-full mb-1 z-50 w-36 pcw-winamp-chassis p-1 space-y-0.5 shadow-2xl">
+              <button
+                type="button"
+                onClick={() => saveSortPref('artist', 'asc')}
+                className="w-full px-1.5 py-1 text-left font-mono text-[9.5px] text-[#00FF00] bg-[#000000] hover:bg-[#0000FF] hover:text-white cursor-pointer"
+              >
+                Sort by Artist
+              </button>
+              <button
+                type="button"
+                onClick={() => saveSortPref('title', 'asc')}
+                className="w-full px-1.5 py-1 text-left font-mono text-[9.5px] text-[#00FF00] bg-[#000000] hover:bg-[#0000FF] hover:text-white cursor-pointer"
+              >
+                Sort by Title
+              </button>
+              <button
+                type="button"
+                onClick={() => saveSortPref('duration', 'asc')}
+                className="w-full px-1.5 py-1 text-left font-mono text-[9.5px] text-[#00FF00] bg-[#000000] hover:bg-[#0000FF] hover:text-white cursor-pointer"
+              >
+                Sort by Duration
+              </button>
+              <div className="h-[1px] bg-[#494D61] my-0.5" />
+              <button
+                type="button"
+                onClick={() => saveSortPref(sortKey, sortDir === 'asc' ? 'desc' : 'asc')}
+                className="w-full px-1.5 py-1 text-left font-mono text-[9.5px] text-[#00FF00] bg-[#000000] hover:bg-[#0000FF] hover:text-white cursor-pointer"
+              >
+                Reverse order
+              </button>
+              <button
+                type="button"
+                onClick={() => saveSortPref('original', 'asc')}
+                className="w-full px-1.5 py-1 text-left font-mono text-[9.5px] text-[#00FF00] bg-[#000000] hover:bg-[#0000FF] hover:text-white cursor-pointer"
+              >
+                Restore original order
+              </button>
+            </div>
+          )}
           <button
             type="button"
             data-testid="winamp-add-file-btn"

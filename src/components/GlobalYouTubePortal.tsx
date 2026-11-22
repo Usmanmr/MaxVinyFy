@@ -180,10 +180,17 @@ export const GlobalYouTubePortal: React.FC = () => {
 
   const [candidateIdx, setCandidateIdx] = useState(0);
   const [allFailed, setAllFailed] = useState(false);
+  const [hasPlayedForCurrentVideo, setHasPlayedForCurrentVideo] = useState(false);
 
   const candidateQueue = activeSlot?.candidateQueue ?? [];
   const queueKey = candidateQueue.join('|');
   const activeVideoId = candidateQueue[candidateIdx] || '';
+
+  // Reset hasPlayedForCurrentVideo when activeVideoId changes
+  useEffect(() => {
+    setHasPlayedForCurrentVideo(false);
+  }, [activeVideoId]);
+
 
   const activeSlotRef = useRef(activeSlot);
   activeSlotRef.current = activeSlot;
@@ -369,7 +376,11 @@ export const GlobalYouTubePortal: React.FC = () => {
               if (!isMountedRef.current) return;
               syncAudioMode(ev.target);
               applyQualityCap(ev.target);
-              if (ev.data === 1 || ev.data === 2 || ev.data === 5) {
+              if (ev.data === 1) {
+                setHasPlayedForCurrentVideo(true);
+                clearStallTimer();
+                activeSlotRef.current?.onPlaybackReadyOrPlaying?.();
+              } else if (ev.data === 2 || ev.data === 5) {
                 clearStallTimer();
                 activeSlotRef.current?.onPlaybackReadyOrPlaying?.();
               } else if (ev.data === -1 && activeSlotRef.current?.isVisible && activeSlotRef.current?.isPlaying) {
@@ -581,7 +592,7 @@ export const GlobalYouTubePortal: React.FC = () => {
       }
 
       rootEl.style.visibility = 'visible';
-      rootEl.style.opacity = '1';
+      rootEl.style.opacity = hasPlayedForCurrentVideo ? '1' : '0';
       rootEl.style.width = `${rect.width}px`;
       rootEl.style.height = `${rect.height}px`;
       rootEl.style.transform = `translate3d(${rect.left}px, ${rect.top}px, 0)`;

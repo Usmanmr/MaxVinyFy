@@ -24,6 +24,7 @@ export interface ThemeDefinition {
   name: string;
   description: string;
   scopeSelectorValue: string;
+  layout?: 'split' | 'fullbleed';
   swatch: ThemeSwatch;
   tokens: ThemeTokens;
 }
@@ -114,6 +115,7 @@ export const CLICK_WHEEL_THEME: ThemeDefinition = {
   name: 'Click Wheel',
   description: '2004-2008 glossy white portable media player & flat-panel LCD display',
   scopeSelectorValue: 'click-wheel',
+  layout: 'fullbleed',
   swatch: {
     primaryHex: '#E2E4E8',
     secondaryHex: '#8E9399',
@@ -140,6 +142,7 @@ export const SQUIRCLE_PMP_THEME: ThemeDefinition = {
   name: 'Squircle PMP',
   description: '2006-2011 matte brown-olive portable player, magenta twist UI & slim monitor',
   scopeSelectorValue: 'squircle-pmp',
+  layout: 'fullbleed',
   swatch: {
     primaryHex: '#55503C',
     secondaryHex: '#0B0A0A',
@@ -166,6 +169,7 @@ export const DESKTOP_98_THEME: ThemeDefinition = {
   name: "'98 Desktop Player",
   description: '1997-2002 beveled steel PC audio windows, 19-bar spectrum & beige CRT monitor',
   scopeSelectorValue: 'desktop-98',
+  layout: 'fullbleed',
   swatch: {
     primaryHex: '#3A4A5C',
     secondaryHex: '#0A0F0A',
@@ -270,6 +274,7 @@ export const PC_WINAMP_THEME: ThemeDefinition = {
   name: 'PC / Winamp',
   description: '1998 Beige Dell Windows 98 Desktop, Pentium II Tower, Winamp 2.x Suite & Floppy Desk',
   scopeSelectorValue: 'pc-winamp',
+  layout: 'fullbleed',
   swatch: {
     primaryHex: '#00FF00',
     secondaryHex: '#232531',
@@ -296,6 +301,7 @@ export const SPOTIFY_THEME: ThemeDefinition = {
   name: 'Spotify',
   description: 'Original Spotify dark interface replica with #1DB954 accents, sticky tracklist & mini-player',
   scopeSelectorValue: 'spotify',
+  layout: 'fullbleed',
   swatch: {
     primaryHex: '#1DB954',
     secondaryHex: '#181818',

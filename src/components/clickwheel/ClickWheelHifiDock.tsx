@@ -148,13 +148,13 @@ export const ClickWheelHifiDock: React.FC<ClickWheelHifiDockProps> = React.memo(
               LEFT CLUSTER (Models + Ordered White/Silver/Space Grey or Nano 7 Colors) |
               CENTER ENLARGED ACOUSTIC GRILLE + RIGHT-FLANKED VERTICAL VOLUME COLUMN |
               RIGHT CLUSTER (Lyrics + Settings + Nano 7 Colors if Nano) */}
-          <div className="relative z-10 w-full flex-1 min-h-0 flex items-stretch justify-between gap-2.5 px-3">
+          <div className="relative z-10 w-full flex-1 min-h-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2.5 px-3">
             {/* LEFT UI CLUSTER: 4 MODEL BUTTONS + ORDERED FINISH ROW [1. White, 2. Silver, 3. Space Grey] */}
             <div
               id="cw-dock-left-cluster"
               role="group"
               aria-label="Generation and Colorway Controls"
-              className="w-[216px] shrink-0 flex flex-col justify-center gap-2"
+              className="w-[200px] shrink-0 flex flex-col justify-center gap-2"
             >
               <div className="grid grid-cols-2 gap-1.5">
                 {CLICK_WHEEL_GENERATION_ORDER.map((genId) => {
@@ -354,7 +354,7 @@ export const ClickWheelHifiDock: React.FC<ClickWheelHifiDockProps> = React.memo(
               id="cw-dock-right-cluster"
               role="group"
               aria-label="App Utility Controls"
-              className="w-[162px] shrink-0 flex flex-col justify-center gap-1.5"
+              className="w-[200px] shrink-0 flex flex-col justify-center gap-1.5"
             >
               {onToggleDeviceOnlyMode && (
                 <button

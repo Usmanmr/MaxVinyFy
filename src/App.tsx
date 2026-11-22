@@ -40,18 +40,18 @@ import {
 } from './utils/spotifyAuth';
 import { retroAudio } from './utils/retroAudioEngine';
 import { playbackClockStore } from './utils/playbackStore';
-import { TurntableDeck } from './components/TurntableDeck';
-import { ReelToReelDeck } from './components/ReelToReelDeck';
-import { CassetteDeck } from './components/CassetteDeck';
-import { ClickWheelDeck } from './components/ClickWheelDeck';
-import { SquirclePmpDeck } from './components/SquirclePmpDeck';
-import { Desktop98Deck } from './components/Desktop98Deck';
-import { PcWinampDeck } from './components/PcWinampDeck';
-import { SpotifyDeck } from './components/SpotifyDeck';
-import { StreamlineDeck } from './components/StreamlineDeck';
+const TurntableDeck = React.lazy(() => import('./components/TurntableDeck').then((m) => ({ default: m.TurntableDeck })));
+const ReelToReelDeck = React.lazy(() => import('./components/ReelToReelDeck').then((m) => ({ default: m.ReelToReelDeck })));
+const CassetteDeck = React.lazy(() => import('./components/CassetteDeck').then((m) => ({ default: m.CassetteDeck })));
+const ClickWheelDeck = React.lazy(() => import('./components/ClickWheelDeck').then((m) => ({ default: m.ClickWheelDeck })));
+const SquirclePmpDeck = React.lazy(() => import('./components/SquirclePmpDeck').then((m) => ({ default: m.SquirclePmpDeck })));
+const Desktop98Deck = React.lazy(() => import('./components/Desktop98Deck').then((m) => ({ default: m.Desktop98Deck })));
+const PcWinampDeck = React.lazy(() => import('./components/PcWinampDeck').then((m) => ({ default: m.PcWinampDeck })));
+const SpotifyDeck = React.lazy(() => import('./components/SpotifyDeck').then((m) => ({ default: m.SpotifyDeck })));
+const StreamlineDeck = React.lazy(() => import('./components/StreamlineDeck').then((m) => ({ default: m.StreamlineDeck })));
 import { StreamlinePlayerBar } from './components/StreamlinePlayerBar';
-import { AuroraDeck } from './components/AuroraDeck';
-import { CdHifiDeck } from './components/CdHifiDeck';
+const AuroraDeck = React.lazy(() => import('./components/AuroraDeck').then((m) => ({ default: m.AuroraDeck })));
+const CdHifiDeck = React.lazy(() => import('./components/CdHifiDeck').then((m) => ({ default: m.CdHifiDeck })));
 import { RetroTvTable } from './components/RetroTvTable';
 import { PlaylistQueueBox } from './components/PlaylistQueueBox';
 import { BrandHeader } from './components/BrandHeader';
@@ -1918,13 +1918,16 @@ export default function App() {
 
       <main className="relative z-10 flex-1 min-h-0 w-full flex flex-col">
         <div className={isStreamlineTheme ? 'sl-main-wrapper' : 'flex-1 min-h-0 w-full flex flex-col'}>
-          <div className="main-deck-grid">
-            {isClickWheelTheme || isSquircleTheme || isPcWinampTheme || isSpotifyTheme ? (
+          <div className={`main-deck-grid ${activeTheme.layout === 'fullbleed' ? 'grid-cols-1' : ''}`}>
+            {activeTheme.layout === 'fullbleed' ? (
               <div
                 id="turntable"
                 className="deck-slot-turntable w-full h-full flex-1 flex flex-col justify-stretch min-h-0"
+                style={{ gridColumn: '1 / -1' }}
               >
-                {unifiedConsoleElement}
+                <React.Suspense fallback={<div className="flex items-center justify-center h-full w-full bg-black/40 text-zinc-400 text-sm">Loading theme...</div>}>
+                  {unifiedConsoleElement}
+                </React.Suspense>
               </div>
             ) : (
               <>

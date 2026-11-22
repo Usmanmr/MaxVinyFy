@@ -270,6 +270,12 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
 }) => {
   useThemeAssets('click-wheel', clickWheelCss);
   const { doubleTapHideArtBind } = useDoubleTapHideArt(onToggleHideBoxArt);
+  const chassisDoubleTap = useDoubleTapHideArt({
+    enabled: Boolean(onToggleDeviceOnlyMode),
+    onHide: () => {
+      if (onToggleDeviceOnlyMode) onToggleDeviceOnlyMode();
+    },
+  });
   const isStandby = track.id === 'standby-empty' || track.durationSec <= 0;
   const activeLoopsEnabled = shouldRunActiveAnimationLoops(
     isPlaying,
@@ -1696,6 +1702,27 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
         data-cw-nano-color={isNano ? nanoColor : undefined}
         data-ipod-scale-mode={ipodScaleMode}
         data-stutter-active={stutterPulseActive ? 'true' : 'false'}
+        onDoubleClick={(e) => {
+          const target = e.target as HTMLElement | null;
+          if (target && (target.closest('#cw-click-wheel') || target.closest('#cw-screen-frame') || target.closest('.cw-glass-bezel-silver') || target.closest('.cw-glass-bezel-dark'))) {
+            return;
+          }
+          chassisDoubleTap.onDoubleClick(e);
+        }}
+        onPointerDownCapture={(e) => {
+          const target = e.target as HTMLElement | null;
+          if (target && (target.closest('#cw-click-wheel') || target.closest('#cw-screen-frame') || target.closest('.cw-glass-bezel-silver') || target.closest('.cw-glass-bezel-dark'))) {
+            return;
+          }
+          chassisDoubleTap.onPointerDownCapture(e);
+        }}
+        onPointerUpCapture={(e) => {
+          const target = e.target as HTMLElement | null;
+          if (target && (target.closest('#cw-click-wheel') || target.closest('#cw-screen-frame') || target.closest('.cw-glass-bezel-silver') || target.closest('.cw-glass-bezel-dark'))) {
+            return;
+          }
+          chassisDoubleTap.onPointerUpCapture(e);
+        }}
         style={{
           width: `${activeChassisW}px`,
           height: `${activeChassisH}px`,
@@ -3397,20 +3424,7 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
             id="cw-desktop-asymmetric-stage"
             className="relative w-full h-full flex items-stretch justify-between overflow-hidden"
           >
-            {/* Optional Minimal Monochrome Focus Toggle Button (Hidden when Device-Only is Active) */}
-            {onToggleDeviceOnlyMode && (
-              <button
-                id="cw-device-only-btn"
-                type="button"
-                aria-label="Enter Device-Only Pure Focus Mode"
-                title="Device-Only Mode"
-                onClick={onToggleDeviceOnlyMode}
-                className="cw-dock-recessed-btn absolute top-3 right-3 z-40 px-2.5 py-1 rounded-full inline-flex items-center gap-1 text-[10px] font-semibold text-[#6E6E73] hover:text-[#1D1D1F] cursor-pointer"
-              >
-                <Smartphone className="w-3 h-3" />
-                <span>Device Only</span>
-              </button>
-            )}
+
 
             {/* LEFT STAGE (`width: ~65%` of viewport) */}
             <div
@@ -3483,6 +3497,7 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
                   onSelectUtilityPane={handleDockUtilitySelect}
                   onStepVolume={stepDockVolume}
                   onToggleScaleMode={handleToggleScaleMode}
+                  onToggleDeviceOnlyMode={onToggleDeviceOnlyMode}
                 />
 
                 <ClickWheelEarbuds
