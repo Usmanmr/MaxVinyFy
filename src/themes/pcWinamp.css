@@ -162,26 +162,27 @@
     display: flex !important;
     visibility: visible !important;
     opacity: 1 !important;
-    aspect-ratio: 1.05 / 1;
+    aspect-ratio: 1.18 / 1;
     height: 100%;
     width: auto;
-    max-width: 68vw;
-    min-width: 150px;
+    max-width: 92vw;
+    min-width: 170px;
     min-height: 140px;
     flex-shrink: 0;
   }
 }
 
 [data-theme="pc-winamp"] .pcw-crt-glass-screen {
-  width: min(100cqw, calc(100cqh * 4 / 3));
-  height: min(100cqh, calc(100cqw * 3 / 4));
-  max-width: 100%;
-  max-height: 100%;
-  aspect-ratio: 4 / 3;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  aspect-ratio: auto !important;
+  position: absolute !important;
+  inset: 0 !important;
   container-type: size;
-  position: relative;
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: 4px;
   flex-shrink: 0;
 }
 
@@ -267,47 +268,51 @@
   height: 100%;
   min-width: 0;
   min-height: 0;
+  position: relative;
   container-type: size;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: stretch;
+  justify-content: stretch;
   background: #1e2022;
+  border: 2px solid #1e2022;
   box-shadow:
     inset 0 2px 6px rgba(0, 0, 0, 0.9),
     0 1px 0 rgba(255, 255, 255, 0.45);
 }
 
-/* CRT Glass Tube Scanlines, Specular Glint, and Vignette */
+/* CRT Glass Tube Scanlines, Specular Glint, and Vignette (z-index: 90, pointer-events: none) */
 [data-theme="pc-winamp"] .pcw-crt-scanlines {
   background: repeating-linear-gradient(
     to bottom,
     rgba(255, 255, 255, 0.03) 0px,
     rgba(255, 255, 255, 0.03) 1px,
-    rgba(0, 0, 0, 0.16) 1px,
-    rgba(0, 0, 0, 0.16) 2px
+    rgba(0, 0, 0, 0.14) 1px,
+    rgba(0, 0, 0, 0.14) 2px
   );
   pointer-events: none;
+  z-index: 90;
 }
 
 [data-theme="pc-winamp"] .pcw-crt-vignette {
   background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.04) 22%, transparent 45%),
-    radial-gradient(ellipse 88% 84% at 50% 50%, transparent 64%, rgba(0, 0, 0, 0.42) 100%);
-  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.58);
+    linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.035) 22%, transparent 45%),
+    radial-gradient(ellipse 92% 88% at 50% 50%, transparent 72%, rgba(0, 0, 0, 0.34) 100%);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.48);
   pointer-events: none;
+  z-index: 90;
 }
 
 /* Windows 98 Desktop Icon Left-Rail Grid (Scaled via CRT Container Query Units) */
 [data-theme="pc-winamp"] .pcw-win98-icon-grid {
   position: absolute;
-  top: 4%;
-  left: 3%;
-  bottom: calc(clamp(18px, 11cqh, 25px) + 4%);
+  top: 3.5%;
+  left: 2.5%;
+  bottom: 4%;
   display: flex;
   flex-direction: column;
   flex-wrap: wrap;
   align-content: flex-start;
-  gap: 3.5cqh 4cqw;
+  gap: 2.8cqh 3.5cqw;
   z-index: 10;
 }
 
@@ -317,7 +322,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1.2cqh;
+  gap: 1cqh;
   cursor: pointer;
   background: transparent;
   border: 0;
@@ -326,15 +331,16 @@
 
 [data-theme="pc-winamp"] .pcw-win98-icon-glyph {
   position: relative;
-  width: 9.5cqh;
-  height: 9.5cqh;
-  min-width: 18px;
-  min-height: 18px;
-  max-width: 32px;
-  max-height: 32px;
+  width: 9cqh;
+  height: 9cqh;
+  min-width: 17px;
+  min-height: 17px;
+  max-width: 30px;
+  max-height: 30px;
   display: flex;
   align-items: center;
   justify-content: center;
+  filter: drop-shadow(1px 1px 0 rgba(0, 0, 0, 0.65));
 }
 
 [data-theme="pc-winamp"] .pcw-win98-icon-tile[data-selected="true"] .pcw-win98-icon-glyph::after {
@@ -349,12 +355,14 @@
 
 [data-theme="pc-winamp"] .pcw-win98-icon-label {
   font-family: 'Tahoma', 'MS Sans Serif', system-ui, sans-serif;
-  font-size: clamp(7.5px, 3.1cqh, 11px);
-  line-height: 1.12;
+  font-size: clamp(7.5px, 3cqh, 10.5px);
+  line-height: 1.15;
   color: #ffffff;
   text-align: center;
-  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.78);
-  padding: 0 2px;
+  background-color: rgba(0, 0, 0, 0.56);
+  text-shadow: 1px 1px 0 #000000;
+  padding: 1px 3px;
+  border-radius: 1px;
   max-width: 100%;
   word-break: break-word;
 }

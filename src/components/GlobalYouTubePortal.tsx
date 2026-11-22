@@ -191,7 +191,6 @@ export const GlobalYouTubePortal: React.FC = () => {
     setHasPlayedForCurrentVideo(false);
   }, [activeVideoId]);
 
-
   const activeSlotRef = useRef(activeSlot);
   activeSlotRef.current = activeSlot;
   const activeVideoIdRef = useRef(activeVideoId);
@@ -199,6 +198,50 @@ export const GlobalYouTubePortal: React.FC = () => {
 
   const stallTimerRef = useRef<number | null>(null);
   const debounceTimerRef = useRef<number | null>(null);
+  const safetyRevealTimerRef = useRef<number | null>(null);
+
+  const clearSafetyRevealTimer = () => {
+    if (safetyRevealTimerRef.current !== null) {
+      window.clearTimeout(safetyRevealTimerRef.current);
+      safetyRevealTimerRef.current = null;
+    }
+  };
+
+  // 2.5s safety reveal guard + immediate getPlayerState() check when slot opens
+  useEffect(() => {
+    clearSafetyRevealTimer();
+    if (!activeSlot || !activeSlot.isVisible || !activeVideoId || allFailed) {
+      return;
+    }
+
+    const p = playerRef.current;
+    if (p && isPlayerReadyRef.current) {
+      try {
+        const state = p.getPlayerState?.();
+        if (
+          state === 1 ||
+          state === 2 ||
+          state === 3 ||
+          state === 5 ||
+          loadedVideoIdRef.current === activeVideoId
+        ) {
+          setHasPlayedForCurrentVideo(true);
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    safetyRevealTimerRef.current = window.setTimeout(() => {
+      if (isMountedRef.current) {
+        setHasPlayedForCurrentVideo(true);
+      }
+    }, 2500);
+
+    return () => {
+      clearSafetyRevealTimer();
+    };
+  }, [activeSlot?.id, activeSlot?.isVisible, activeVideoId, allFailed]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -310,7 +353,7 @@ export const GlobalYouTubePortal: React.FC = () => {
           videoId: initialVideoId,
           host: 'https://www.youtube-nocookie.com',
           playerVars: {
-            autoplay: initialSlot?.isVisible && initialSlot?.isPlaying ? 1 : 0,
+            autoplay: initialSlot?.isVisible ? 1 : 0,
             mute: initialSlot?.isVisible && !initialSlot?.muted ? 0 : 1,
             controls: 0,
             modestbranding: 1,
@@ -358,16 +401,18 @@ export const GlobalYouTubePortal: React.FC = () => {
 
               if (targetId && targetId !== initialVideoId) {
                 loadedVideoIdRef.current = targetId;
-                if (slot?.isVisible && slot?.isPlaying) {
+                if (slot?.isVisible) {
                   p.loadVideoById?.({ videoId: targetId, startSeconds: curSec });
+                  setHasPlayedForCurrentVideo(true);
                 } else {
                   p.cueVideoById?.({ videoId: targetId, startSeconds: curSec });
                 }
                 applyQualityCap(p);
                 syncAudioMode(p);
-              } else if (slot?.isVisible && slot?.isPlaying) {
+              } else if (slot?.isVisible) {
                 if (curSec > 0) p.seekTo?.(curSec, true);
                 p.playVideo?.();
+                setHasPlayedForCurrentVideo(true);
               } else {
                 p.pauseVideo?.();
               }
@@ -376,13 +421,12 @@ export const GlobalYouTubePortal: React.FC = () => {
               if (!isMountedRef.current) return;
               syncAudioMode(ev.target);
               applyQualityCap(ev.target);
-              if (ev.data === 1) {
+              if (ev.data === 1 || ev.data === 2 || ev.data === 3 || ev.data === 5) {
                 setHasPlayedForCurrentVideo(true);
-                clearStallTimer();
-                activeSlotRef.current?.onPlaybackReadyOrPlaying?.();
-              } else if (ev.data === 2 || ev.data === 5) {
-                clearStallTimer();
-                activeSlotRef.current?.onPlaybackReadyOrPlaying?.();
+                if (ev.data === 1 || ev.data === 2 || ev.data === 5) {
+                  clearStallTimer();
+                  activeSlotRef.current?.onPlaybackReadyOrPlaying?.();
+                }
               } else if (ev.data === -1 && activeSlotRef.current?.isVisible && activeSlotRef.current?.isPlaying) {
                 startStallWatch();
               }
@@ -416,6 +460,7 @@ export const GlobalYouTubePortal: React.FC = () => {
   useEffect(() => {
     return () => {
       clearStallTimer();
+      clearSafetyRevealTimer();
       if (debounceTimerRef.current !== null) {
         window.clearTimeout(debounceTimerRef.current);
         debounceTimerRef.current = null;
@@ -449,9 +494,10 @@ export const GlobalYouTubePortal: React.FC = () => {
       loadedVideoIdRef.current = activeVideoId;
       const curSec = Math.max(0, Math.floor(playbackClockStore.getCurrentTimeSec()));
       try {
-        if (activeSlot.isVisible && activeSlot.isPlaying) {
+        if (activeSlot.isVisible) {
           startStallWatch();
           p.loadVideoById?.({ videoId: activeVideoId, startSeconds: curSec });
+          setHasPlayedForCurrentVideo(true);
         } else {
           clearStallTimer();
           p.cueVideoById?.({ videoId: activeVideoId, startSeconds: curSec });
@@ -461,7 +507,7 @@ export const GlobalYouTubePortal: React.FC = () => {
       } catch {
         advanceCandidate();
       }
-    }, 90);
+    }, 60);
 
     return () => {
       if (debounceTimerRef.current !== null) {
@@ -470,7 +516,7 @@ export const GlobalYouTubePortal: React.FC = () => {
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeVideoId, allFailed, Boolean(activeSlot)]);
+  }, [activeVideoId, allFailed, Boolean(activeSlot), activeSlot?.isVisible]);
 
   // Sync play/pause, mute/volume, quality, and discrete title attribute changes
   useEffect(() => {
@@ -508,13 +554,20 @@ export const GlobalYouTubePortal: React.FC = () => {
     applyQualityCap(p);
 
     try {
-      if (slot.isPlaying) {
-        const audioPos = Math.max(0, Math.floor(playbackClockStore.getCurrentTimeSec()));
-        if (loadedVideoIdRef.current === activeVideoId) {
+      const playerState = p.getPlayerState?.();
+      const audioPos = Math.max(0, Math.floor(playbackClockStore.getCurrentTimeSec()));
+      if (loadedVideoIdRef.current !== activeVideoId) {
+        loadedVideoIdRef.current = activeVideoId;
+        p.loadVideoById?.({ videoId: activeVideoId, startSeconds: audioPos });
+        setHasPlayedForCurrentVideo(true);
+      } else if (slot.isPlaying || playerState === -1 || playerState === 5) {
+        if (audioPos > 0) {
           p.seekTo?.(audioPos, true);
         }
         p.playVideo?.();
+        setHasPlayedForCurrentVideo(true);
       } else {
+        setHasPlayedForCurrentVideo(true);
         p.pauseVideo?.();
       }
     } catch {
@@ -571,7 +624,7 @@ export const GlobalYouTubePortal: React.FC = () => {
     }
     rootEl.style.borderRadius = activeSlot.borderRadius || '0px';
     rootEl.style.zIndex = String(
-      activeSlot.isFullscreen ? 10004 : activeSlot.zIndex ?? 12
+      activeSlot.isFullscreen ? 10004 : activeSlot.zIndex ?? 45
     );
 
     const syncGeometry = () => {
@@ -609,13 +662,15 @@ export const GlobalYouTubePortal: React.FC = () => {
 
     window.addEventListener('resize', syncGeometry, { passive: true });
     window.addEventListener('scroll', syncGeometry, { capture: true, passive: true });
+    window.addEventListener('yt-portal-sync', syncGeometry);
 
     return () => {
       ro?.disconnect();
       window.removeEventListener('resize', syncGeometry);
       window.removeEventListener('scroll', syncGeometry, { capture: true });
+      window.removeEventListener('yt-portal-sync', syncGeometry);
     };
-  }, [activeSlot, allFailed, activeVideoId]);
+  }, [activeSlot, allFailed, activeVideoId, hasPlayedForCurrentVideo]);
 
   return (
     <div

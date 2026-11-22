@@ -1059,38 +1059,38 @@ WinampAlbumArtModule.displayName = 'WinampAlbumArtModule';
 interface WinampCompactTransportBarProps {
   isPlaying: boolean;
   isStandby: boolean;
-  eqEnabled: boolean;
+  eqEnabled?: boolean;
   onTogglePlay: () => void;
   onStop: () => void;
   onPrevious: () => void;
   onNext: () => void;
-  onToggleEqEnabled: () => void;
+  onToggleEqEnabled?: () => void;
 }
 
 export const WinampCompactTransportBar: React.FC<WinampCompactTransportBarProps> = React.memo(({
   isPlaying,
-  isStandby,
-  eqEnabled,
   onTogglePlay,
   onStop,
   onPrevious,
   onNext,
-  onToggleEqEnabled,
 }) => (
   <section
     id="winamp-compact-transport-bar"
     data-testid="winamp-compact-transport-bar"
     data-no-drawer-swipe="true"
-    aria-label="Compact Winamp Transport and Spectrum Bar"
-    className="pcw-winamp-chassis w-full max-w-full min-w-0 px-[6px] py-[5px] rounded-[2px] flex items-center justify-between gap-1.5 flex-nowrap shrink-0 select-none"
+    aria-label="Compact Winamp Transport Bar"
+    style={{
+      paddingBottom: 'max(5px, env(safe-area-inset-bottom, 0px))',
+    }}
+    className="pcw-winamp-chassis w-full max-w-full min-w-0 px-[6px] pt-[5px] rounded-[2px] flex items-center justify-between gap-1.5 flex-nowrap shrink-0 select-none"
   >
-    {/* Left: Thumb-Sized Beveled Winamp Transport Keys (min-height: 42px; min-width: 48px) */}
-    <div className="flex items-center gap-[4px] shrink-0">
+    {/* Left: Thumb-Sized Beveled Winamp Transport Keys (prev / play-pause / next / stop) */}
+    <div className="flex-1 flex items-center justify-between gap-[4px] min-w-0">
       <button
         type="button"
         onClick={onPrevious}
         aria-label="Previous track"
-        className="pcw-winamp-btn min-h-[42px] min-w-[48px] px-3 flex items-center justify-center cursor-pointer"
+        className="pcw-winamp-btn flex-1 min-h-[40px] min-w-[44px] px-2 flex items-center justify-center cursor-pointer"
       >
         <SkipBack className="w-4 h-4 fill-current" />
       </button>
@@ -1098,7 +1098,7 @@ export const WinampCompactTransportBar: React.FC<WinampCompactTransportBarProps>
         type="button"
         onClick={onTogglePlay}
         aria-label={isPlaying ? 'Pause' : 'Play'}
-        className="pcw-winamp-btn min-h-[42px] min-w-[48px] px-3 flex items-center justify-center text-[#00FF00] cursor-pointer"
+        className="pcw-winamp-btn flex-1 min-h-[40px] min-w-[48px] px-2 flex items-center justify-center text-[#00FF00] cursor-pointer"
       >
         {isPlaying ? (
           <Pause className="w-4 h-4 fill-current" />
@@ -1110,7 +1110,7 @@ export const WinampCompactTransportBar: React.FC<WinampCompactTransportBarProps>
         type="button"
         onClick={onNext}
         aria-label="Next track"
-        className="pcw-winamp-btn min-h-[42px] min-w-[48px] px-3 flex items-center justify-center cursor-pointer"
+        className="pcw-winamp-btn flex-1 min-h-[40px] min-w-[44px] px-2 flex items-center justify-center cursor-pointer"
       >
         <SkipForward className="w-4 h-4 fill-current" />
       </button>
@@ -1118,40 +1118,14 @@ export const WinampCompactTransportBar: React.FC<WinampCompactTransportBarProps>
         type="button"
         onClick={onStop}
         aria-label="Stop"
-        className="pcw-winamp-btn min-h-[42px] w-[36px] flex items-center justify-center cursor-pointer"
+        className="pcw-winamp-btn min-h-[40px] w-[42px] flex items-center justify-center cursor-pointer shrink-0"
       >
         <Square className="w-3.5 h-3.5 fill-current" />
       </button>
     </div>
 
-    {/* Right: Live Spectrum Visualizer Canvas + EQ Pill + LCD Timer */}
-    <div className="flex-1 min-w-0 flex items-center gap-1.5">
-      <div className="flex-1 min-w-[32px] h-[36px] bg-[#000000] border border-[#0D0F14] px-1 py-[3px] flex items-end justify-between overflow-hidden">
-        <WinampAnalyzerCanvas
-          mode="spectrum"
-          isPlaying={isPlaying}
-          isStandby={isStandby}
-          width={84}
-          height={28}
-          barCount={12}
-        />
-      </div>
-
-      <button
-        type="button"
-        data-active={eqEnabled ? 'true' : 'false'}
-        onClick={onToggleEqEnabled}
-        aria-label="Toggle Equalizer"
-        className="pcw-winamp-btn min-h-[42px] px-2 font-mono text-[8.5px] font-bold flex items-center gap-1 cursor-pointer shrink-0"
-      >
-        <span
-          className={`w-[5px] h-[5px] rounded-full ${
-            eqEnabled ? 'bg-[#00FF00] shadow-[0_0_4px_#00FF00]' : 'bg-[#283328]'
-          }`}
-        />
-        <span className={eqEnabled ? 'text-[#00FF00]' : 'text-[#8C91A6]'}>EQ</span>
-      </button>
-
+    {/* Right: Segmented LCD Timer (EQ button & mini visualizer unmounted in mobile portrait) */}
+    <div className="shrink-0 flex items-center">
       <WinampCompactLcdTimer />
     </div>
   </section>

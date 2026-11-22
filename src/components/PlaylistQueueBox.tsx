@@ -489,7 +489,7 @@ const PlaylistTrackRow = React.memo<{
       return (
         <div
           data-cas-track-slot="matte-charcoal"
-          className="relative rounded-[2.5px] bg-[#18191B] p-[2px] border border-[#3A3E42] shadow-[inset_0_2px_4px_rgba(0,0,0,0.92),0_1px_0_rgba(255,255,255,0.25)] overflow-hidden"
+          className="relative shrink-0 rounded-[2.5px] bg-[#18191B] p-[2px] border border-[#3A3E42] shadow-[inset_0_2px_4px_rgba(0,0,0,0.92),0_1px_0_rgba(255,255,255,0.25)] overflow-hidden"
         >
           {/* Hidden/Preload image to drive real artwork resolution & failure retries cleanly */}
           {!artState.isPlaceholder && artState.activeUrl && (
@@ -2028,45 +2028,51 @@ export const PlaylistQueueBox = React.memo<PlaylistQueueBoxProps>(
           </div>
         ) : isCassetteTheme && hasTracks && cassetteOrganizerColumns ? (
           /* Section 2.6: Unified WTB-732 Brushed Satin Silver Aluminum & Matte-Charcoal (#18191B) Cassette Organizer Rack */
-          <div className="relative flex-1 flex flex-col gap-1 min-h-0 overflow-hidden">
+          <div
+            className={`relative flex-1 flex flex-col gap-1 min-h-0 ${
+              viewportLayout === 'mobile-portrait' ? 'overflow-visible' : 'overflow-hidden'
+            }`}
+          >
             {/* Rack Micro-Details Bar: Brushed Satin Silver Aluminum Trim, Stamped Ventilation Slots & Dual L/R Indicator Meters */}
-            <div
-              id="cas-rack-micro-details"
-              aria-label="Cassette Rack Ventilation and Indicator Strip"
-              className="shrink-0 h-[22px] rounded-[2px] border border-[#686C70] bg-gradient-to-b from-[#E6E8EA] via-[#D0D3D6] to-[#AEB2B8] px-2 flex items-center justify-between gap-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_2px_rgba(0,0,0,0.35)]"
-            >
-              {/* Left Ventilation Louver Slots */}
-              <div id="cas-rack-vent-slots" className="flex items-center gap-[3px] shrink-0" aria-hidden="true">
-                {Array.from({ length: 8 }).map((_, vIdx) => (
-                  <span
-                    key={vIdx}
-                    className="w-[3px] h-[11px] rounded-[0.5px] bg-[#18191B] border-r border-white/55 shadow-inner"
-                  />
-                ))}
-              </div>
-
-              <span className="cas-condensed-label text-[7.5px] font-extrabold tracking-[0.14em] text-[#141516] truncate">
-                WTB-732 TAPE RACK · C-90 CHROME
-              </span>
-
-              {/* Right Dual L/R Rack Peak Indicator Meters */}
-              <div id="cas-rack-indicator-meters" className="flex items-center gap-1.5 shrink-0">
-                <div className="flex items-center gap-[2px]" title="Left Channel Rack Meter">
-                  <span className="cas-condensed-label text-[6.5px] font-extrabold text-[#141516]">L</span>
-                  <span className="w-[5px] h-[7px] rounded-[0.5px] bg-[#18191B]" />
-                  <span className="w-[5px] h-[7px] rounded-[0.5px] bg-[#18191B]" />
-                  <span className="w-[5px] h-[7px] rounded-[0.5px] bg-[#E61919] shadow-[0_0_3px_rgba(230,25,25,0.8)]" />
-                  <span className="w-[5px] h-[7px] rounded-[0.5px] bg-[#E61919]" />
+            {viewportLayout !== 'mobile-landscape' && (
+              <div
+                id="cas-rack-micro-details"
+                aria-label="Cassette Rack Ventilation and Indicator Strip"
+                className="shrink-0 h-[22px] rounded-[2px] border border-[#686C70] bg-gradient-to-b from-[#E6E8EA] via-[#D0D3D6] to-[#AEB2B8] px-2 flex items-center justify-between gap-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_2px_rgba(0,0,0,0.35)]"
+              >
+                {/* Left Ventilation Louver Slots */}
+                <div id="cas-rack-vent-slots" className="flex items-center gap-[3px] shrink-0" aria-hidden="true">
+                  {Array.from({ length: 8 }).map((_, vIdx) => (
+                    <span
+                      key={vIdx}
+                      className="w-[3px] h-[11px] rounded-[0.5px] bg-[#18191B] border-r border-white/55 shadow-inner"
+                    />
+                  ))}
                 </div>
-                <div className="flex items-center gap-[2px]" title="Right Channel Rack Meter">
-                  <span className="cas-condensed-label text-[6.5px] font-extrabold text-[#141516]">R</span>
-                  <span className="w-[5px] h-[7px] rounded-[0.5px] bg-[#18191B]" />
-                  <span className="w-[5px] h-[7px] rounded-[0.5px] bg-[#18191B]" />
-                  <span className="w-[5px] h-[7px] rounded-[0.5px] bg-[#E61919] shadow-[0_0_3px_rgba(230,25,25,0.8)]" />
-                  <span className="w-[5px] h-[7px] rounded-[0.5px] bg-[#565A62]" />
+
+                <span className="cas-condensed-label text-[7.5px] font-extrabold tracking-[0.14em] text-[#141516] truncate">
+                  WTB-732 TAPE RACK · C-90 CHROME
+                </span>
+
+                {/* Right Dual L/R Rack Peak Indicator Meters */}
+                <div id="cas-rack-indicator-meters" className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-[2px]" title="Left Channel Rack Meter">
+                    <span className="cas-condensed-label text-[6.5px] font-extrabold text-[#141516]">L</span>
+                    <span className="w-[5px] h-[7px] rounded-[0.5px] bg-[#18191B]" />
+                    <span className="w-[5px] h-[7px] rounded-[0.5px] bg-[#18191B]" />
+                    <span className="w-[5px] h-[7px] rounded-[0.5px] bg-[#E61919] shadow-[0_0_3px_rgba(230,25,25,0.8)]" />
+                    <span className="w-[5px] h-[7px] rounded-[0.5px] bg-[#E61919]" />
+                  </div>
+                  <div className="flex items-center gap-[2px]" title="Right Channel Rack Meter">
+                    <span className="cas-condensed-label text-[6.5px] font-extrabold text-[#141516]">R</span>
+                    <span className="w-[5px] h-[7px] rounded-[0.5px] bg-[#18191B]" />
+                    <span className="w-[5px] h-[7px] rounded-[0.5px] bg-[#18191B]" />
+                    <span className="w-[5px] h-[7px] rounded-[0.5px] bg-[#E61919] shadow-[0_0_3px_rgba(230,25,25,0.8)]" />
+                    <span className="w-[5px] h-[7px] rounded-[0.5px] bg-[#565A62]" />
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
 
             {viewportLayout === 'mobile-portrait' ? (
               <div
@@ -2076,10 +2082,11 @@ export const PlaylistQueueBox = React.memo<PlaylistQueueBoxProps>(
                 style={{
                   display: 'grid',
                   gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-                  gap: '8px',
+                  gap: '10px',
                   alignContent: 'start',
+                  paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)',
                 }}
-                className="cas-rack-slats relative flex-1 overflow-y-auto overflow-x-hidden min-h-0 p-1.5 rounded-[3px] border border-[#45484E]"
+                className="cas-rack-slats relative flex-1 overflow-y-visible overflow-x-hidden min-h-0 p-2 rounded-[3px] border border-[#45484E]"
               >
                 {activePlaylist.tracks.map((item, idx) => (
                   <PlaylistTrackRow
@@ -2106,6 +2113,7 @@ export const PlaylistQueueBox = React.memo<PlaylistQueueBoxProps>(
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '6px',
+                  WebkitOverflowScrolling: 'touch',
                 }}
                 className="cas-rack-slats relative flex-1 overflow-y-auto overflow-x-hidden min-h-0 p-1.5 rounded-[3px] border border-[#45484E]"
               >
@@ -2455,7 +2463,7 @@ export const PlaylistQueueBox = React.memo<PlaylistQueueBoxProps>(
       </section>
 
       {/* PART 4.5: Playlist Box Bottom Isolation Feet & Level Zero-Scroll Floor Alignment (Cassette Mode) */}
-      {isCassetteTheme && (
+      {isCassetteTheme && viewportLayout !== 'mobile-landscape' && (
         <div
           id="cas-playlist-isolation-feet"
           data-testid="cas-playlist-isolation-feet"

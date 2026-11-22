@@ -207,13 +207,18 @@ const CassetteDustCanvas = React.memo<{
 const SquarePiezoTweeterBay = React.memo<{
   side: 'left' | 'right';
   compact?: boolean;
-}>(({ side, compact = false }) => (
+  tallDesktop?: boolean;
+}>(({ side, compact = false, tallDesktop = false }) => (
   <div
     id={`cas-piezo-tweeter-${side}`}
     data-tweeter-side={side}
     aria-hidden="true"
     className={`cas-polished-chrome relative rounded-[2px] p-[2.5px] sm:p-[3px] flex items-center justify-center shrink-0 ${
-      compact ? 'w-[34px] h-[36px]' : 'w-[42px] sm:w-[48px] h-[42px] sm:h-[48px]'
+      tallDesktop
+        ? 'w-[38px] h-[92px]'
+        : compact
+          ? 'w-[34px] h-[36px]'
+          : 'w-[42px] sm:w-[48px] h-[42px] sm:h-[48px]'
     }`}
   >
     <div className="w-full h-full rounded-[1px] border border-[#686C70] bg-[#18191B] shadow-[inset_0_2px_5px_rgba(0,0,0,0.92)] flex flex-col items-center justify-between p-1 overflow-hidden">
@@ -245,26 +250,44 @@ const MirroredDualRoundUpperSpeakers = React.memo<{
   isAnimating: boolean;
   dustCapScale: number;
   isMobilePortrait?: boolean;
-}>(({ side, mainWooferSizePx, isAnimating, dustCapScale, isMobilePortrait = false }) => {
-  const drivers = useMemo(() => getMirroredUpperAuxiliarySpeakers(side), [side]);
-  const pairMetrics = useMemo(
-    () => computeUpperDualRoundSpeakerPairMetrics(mainWooferSizePx, isMobilePortrait),
-    [mainWooferSizePx, isMobilePortrait]
-  );
+  isDesktopLaptop?: boolean;
+}>(
+  ({
+    side,
+    mainWooferSizePx,
+    isAnimating,
+    dustCapScale,
+    isMobilePortrait = false,
+    isDesktopLaptop = false,
+  }) => {
+    const drivers = useMemo(() => getMirroredUpperAuxiliarySpeakers(side), [side]);
+    const pairMetrics = useMemo(
+      () =>
+        computeUpperDualRoundSpeakerPairMetrics(
+          mainWooferSizePx,
+          isMobilePortrait,
+          isDesktopLaptop
+        ),
+      [mainWooferSizePx, isMobilePortrait, isDesktopLaptop]
+    );
 
-  return (
-    <div
-      id={`cas-upper-aux-speakers-${side}`}
-      data-testid={`cas-upper-aux-speakers-${side}`}
-      data-aux-speaker-side={side}
-      data-aux-speaker-order={drivers.map((d) => d.position).join('-')}
-      data-inner-to-outer-ratio="0.5"
-      aria-label={`${side === 'left' ? 'Left' : 'Right'} Mirrored Dual Round Upper Auxiliary Speakers`}
-      style={{ width: `${mainWooferSizePx}px` }}
-      className={`relative z-20 flex items-end ${
-        side === 'left' ? 'justify-start gap-2' : 'justify-end gap-2'
-      } px-0 py-0.5 shrink-0`}
-    >
+    return (
+      <div
+        id={`cas-upper-aux-speakers-${side}`}
+        data-testid={`cas-upper-aux-speakers-${side}`}
+        data-aux-speaker-side={side}
+        data-aux-speaker-order={drivers.map((d) => d.position).join('-')}
+        data-inner-to-outer-ratio="0.5"
+        data-desktop-elevated={isDesktopLaptop ? 'true' : 'false'}
+        aria-label={`${side === 'left' ? 'Left' : 'Right'} Mirrored Dual Round Upper Auxiliary Speakers`}
+        style={{
+          width: `${mainWooferSizePx}px`,
+          marginBottom: isDesktopLaptop ? '64px' : undefined,
+        }}
+        className={`relative z-20 flex items-end ${
+          side === 'left' ? 'justify-start gap-2.5' : 'justify-end gap-2.5'
+        } px-0 py-0.5 shrink-0`}
+      >
       {drivers.map((driver) => {
         const isInnerHalf = driver.position === 'inner';
         const diaPx = isInnerHalf ? pairMetrics.innerDiameterPx : pairMetrics.outerDiameterPx;
@@ -1166,6 +1189,7 @@ const BoomboxSpeakerGrille = React.memo<{
   pulseScale: number;
   dustCapScale: number;
   isMobilePortrait?: boolean;
+  isDesktopLaptop?: boolean;
   showUpperAuxSpeakers?: boolean;
 }>(
   ({
@@ -1176,6 +1200,7 @@ const BoomboxSpeakerGrille = React.memo<{
     pulseScale,
     dustCapScale,
     isMobilePortrait = false,
+    isDesktopLaptop = false,
     showUpperAuxSpeakers = true,
   }) => (
     <div
@@ -1194,6 +1219,7 @@ const BoomboxSpeakerGrille = React.memo<{
           isAnimating={isAnimating}
           dustCapScale={dustCapScale}
           isMobilePortrait={isMobilePortrait}
+          isDesktopLaptop={isDesktopLaptop}
         />
       )}
 
@@ -1328,6 +1354,18 @@ export const CassetteDeck = React.memo<TurntableDeckProps>(
     const isStandby = track.id === 'standby-empty' || track.durationSec <= 0;
     const isMobilePortrait = viewportLayout === 'mobile-portrait';
     const isCompactLandscape = viewportLayout === 'mobile-landscape';
+    const [isMinWidth1024, setIsMinWidth1024] = useState<boolean>(() =>
+      typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+    );
+    useEffect(() => {
+      const handleResize = () => {
+        setIsMinWidth1024(window.innerWidth >= 1024);
+      };
+      handleResize();
+      window.addEventListener('resize', handleResize, { passive: true });
+      return () => window.removeEventListener('resize', handleResize);
+    }, []);
+    const isDesktopLaptop = !isMobilePortrait && !isCompactLandscape && isMinWidth1024;
     const currentSecond = usePlaybackSecond();
     const doubleTapHideArtBind = useDoubleTapHideArt(onToggleHideBoxArt);
 
@@ -2036,7 +2074,7 @@ export const CassetteDeck = React.memo<TurntableDeckProps>(
       </div>
     );
 
-    // Section 2.3 & Part 4.1: Taller Center-Locked 5-Band Analogue Graphic Equalizer Flanked Symmetrically by Left & Right Square Piezo Tweeters
+    // Section 2.3 & Part 3.5: Taller Center-Locked 5-Band Analogue Graphic Equalizer Flanked Symmetrically by Left & Right Square Piezo Tweeters
     const renderGraphicEqualizerModule = (isCenterColumnLocked: boolean) => (
       <div
         id="cas-graphic-eq-row"
@@ -2048,7 +2086,11 @@ export const CassetteDeck = React.memo<TurntableDeckProps>(
         }
         className="w-full flex items-center justify-center gap-1.5 shrink-0"
       >
-        <SquarePiezoTweeterBay side="left" compact={true} />
+        <SquarePiezoTweeterBay
+          side="left"
+          compact={true}
+          tallDesktop={isCenterColumnLocked && isDesktopLaptop}
+        />
         <div
           id="cas-graphic-eq"
           data-testid="cas-graphic-eq"
@@ -2059,7 +2101,9 @@ export const CassetteDeck = React.memo<TurntableDeckProps>(
             isCenterColumnLocked
               ? isCompactLandscape
                 ? 'h-[42px]'
-                : 'h-[48px] sm:h-[52px]'
+                : isDesktopLaptop
+                  ? 'h-[92px]'
+                  : 'h-[48px] sm:h-[52px]'
               : 'h-[40px]'
           }`}
         >
@@ -2156,12 +2200,19 @@ export const CassetteDeck = React.memo<TurntableDeckProps>(
             })}
           </div>
         </div>
-        <SquarePiezoTweeterBay side="right" compact={true} />
+        <SquarePiezoTweeterBay
+          side="right"
+          compact={true}
+          tallDesktop={isCenterColumnLocked && isDesktopLaptop}
+        />
       </div>
     );
 
     // Reusable Central Cassette Bay with Finger-Pull Lip, Flanking Left/Right Auxiliary Sub-Panels,
-    // 8px Stepped Door Bezel, Z-Index 10/20/30 Layering, and Hyper-Accurate Inner Deck & 5-Screw Cassette Shell (Section 2.4)
+    // 8px Stepped Door Bezel, Z-Index 10/20/30 Layering, and Hyper-Accurate Inner Deck & 5-Screw Cassette Shell (Section 2.4 & Part 3.3)
+    const showCassettePaperAlbumArt =
+      !hideBoxArt && !isStandby && !artworkState.isPlaceholder && Boolean(artworkState.activeUrl);
+
     const renderCentralCassetteBayAssembly = () => (
       <div
         id="cas-central-cassette-assembly"
@@ -2169,11 +2220,20 @@ export const CassetteDeck = React.memo<TurntableDeckProps>(
           isMobilePortrait ? 'w-auto' : 'w-full'
         } flex flex-col items-center justify-center shrink-0`}
       >
-        {/* Protruding Horizontal Brushed-Silver Finger-Pull Overhang Bar with Center Grip Indentation */}
+        {/* Protruding Horizontal Brushed-Silver Upper Divider / Finger-Pull Bar with Center Grip Indentation
+            On PC/Laptop (Part 3.3), moved slightly upward (mb-1.5) and inset horizontally so it has a crisp gap from left/right vertical bars */}
         <div
           id="cas-finger-pull-overhang"
-          style={{ width: `${geo.cassetteDoorWidthPx + geo.auxPanelWidthPx * 2 + 8}px`, maxWidth: '100%' }}
-          className="h-[8px] rounded-t-[2px] bg-gradient-to-b from-[#FFFFFF] via-[#D0D3D6] to-[#8C9094] border-x border-t border-[#5A5E62] shadow-[0_2px_4px_rgba(0,0,0,0.45)] flex items-center justify-center shrink-0 z-30"
+          data-testid="cas-finger-pull-overhang"
+          style={{
+            width: isDesktopLaptop
+              ? `${geo.cassetteDoorWidthPx}px`
+              : `${geo.cassetteDoorWidthPx + geo.auxPanelWidthPx * 2 + 8}px`,
+            maxWidth: isDesktopLaptop ? 'calc(100% - 44px)' : '100%',
+          }}
+          className={`${
+            isDesktopLaptop ? 'mb-[6px]' : ''
+          } h-[8px] rounded-t-[2px] bg-gradient-to-b from-[#FFFFFF] via-[#D0D3D6] to-[#8C9094] border-x border-t border-[#5A5E62] shadow-[0_2px_4px_rgba(0,0,0,0.45)] flex items-center justify-center shrink-0 z-30`}
         >
           <span className="w-[38%] h-[4px] rounded-[1px] bg-[#686C70] border border-[#45484E] shadow-inner" />
         </div>
@@ -2400,61 +2460,128 @@ export const CassetteDeck = React.memo<TurntableDeckProps>(
                 </span>
               ))}
 
-              {/* CLASSIC THREE-ZONE MATTE CREAM & BRIGHT ORANGE CHF90 PAPER LABEL */}
+              {/* PART 1: ACTIVE SONG ALBUM ART PRINTED ON THE CASSETTE PAPER LABEL & MARKER HANDWRITTEN SONG TITLE
+                  Falls back cleanly to classic 3-zone matte cream & bright orange CHF90 paper label when album art is hidden or unavailable */}
               <div
                 id="vinyl-center-label-art"
                 data-testid="vinyl-center-label-art"
-                className="relative z-10 mx-auto w-[92%] flex-1 min-h-0 mt-[2px] mb-[1px] rounded-[2px] border border-[#D4CFC2] bg-[#ECECE6] overflow-hidden flex flex-col justify-between shadow-sm"
+                data-paper-label-art-active={showCassettePaperAlbumArt ? 'true' : 'false'}
+                className="relative z-10 mx-auto w-[92%] flex-1 min-h-0 mt-[2px] mb-[1px] rounded-[2px] border border-[#D4CFC2] bg-[#ECECE6] overflow-hidden flex flex-col justify-between shadow-[inset_0_0_6px_rgba(20,16,12,0.38),0_1px_2px_rgba(0,0,0,0.28)]"
               >
-                {/* ZONE 1: Upper Cream Ruled Writing Area (INDEX + Horizontal Guide Lines + Handwritten Track Title) */}
-                <div className="relative w-full h-[35%] min-h-[16px] px-1.5 pt-[1.5px] pb-[1px] flex flex-col justify-between overflow-hidden bg-[#ECECE6]">
-                  {/* Thin Horizontal Ruled Guide Lines */}
+                {/* Printed Paper Label Album Artwork Layer (object-fit: cover; object-position: center;) */}
+                {showCassettePaperAlbumArt && (
+                  <>
+                    <img
+                      id="cassette-paper-label-art-img"
+                      data-testid="cassette-paper-label-art-img"
+                      src={artworkState.activeUrl || undefined}
+                      alt={`${track.title} by ${track.artist} cassette paper label art`}
+                      referrerPolicy="no-referrer"
+                      onLoad={() => setArtworkLoaded(true)}
+                      onError={() => setArtworkFailedCount((prev) => prev + 1)}
+                      style={{
+                        objectFit: 'cover',
+                        objectPosition: 'center',
+                        filter: 'contrast(1.06) saturate(1.1)',
+                      }}
+                      className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center select-none z-[1]"
+                      draggable={false}
+                    />
+                    {/* Subtle Matte Paper Grain Overlay (opacity: 0.08) + Soft Inner Paper-Edge Shadow */}
+                    <div
+                      aria-hidden="true"
+                      data-paper-grain-overlay="true"
+                      style={{
+                        opacity: 0.08,
+                        backgroundImage:
+                          'repeating-linear-gradient(0deg, rgba(255,255,255,0.6) 0px, rgba(0,0,0,0.6) 1px, transparent 2px), repeating-linear-gradient(90deg, rgba(0,0,0,0.5) 0px, rgba(255,255,255,0.5) 1px, transparent 2px)',
+                      }}
+                      className="pointer-events-none absolute inset-0 z-[2]"
+                    />
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        boxShadow:
+                          'inset 0 0 9px rgba(18, 14, 10, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.35)',
+                      }}
+                      className="pointer-events-none absolute inset-0 z-[3]"
+                    />
+                  </>
+                )}
+
+                {/* ZONE 1: Translucent Vintage Off-White Ruled Paper Writing Strip (rgba(246, 241, 228, 0.88)) + Felt-Tip Marker Handwritten Song Title */}
+                <div
+                  data-cassette-writing-strip="true"
+                  style={{
+                    backgroundColor: showCassettePaperAlbumArt
+                      ? 'rgba(246, 241, 228, 0.88)'
+                      : '#ECECE6',
+                  }}
+                  className="relative z-10 w-full h-[30%] min-h-[15px] px-1.5 pt-[1px] pb-[1px] flex flex-col justify-between overflow-hidden border-b border-[#1A1A1A]/20"
+                >
+                  {/* Faint Horizontal Ruled Index Guide Lines */}
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-1.5 bottom-[6px] h-[0.6px] bg-[#1A1A1A]/30"
+                    className="pointer-events-none absolute inset-x-1.5 bottom-[7px] h-[0.6px] bg-[#1A1A1A]/25"
                   />
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-1.5 bottom-[2px] h-[0.6px] bg-[#1A1A1A]/30"
+                    className="pointer-events-none absolute inset-x-1.5 bottom-[2px] h-[0.6px] bg-[#1A1A1A]/25"
                   />
                   <div className="relative z-10 flex items-center justify-between gap-1">
-                    <span className="font-sans text-[5px] sm:text-[5.5px] font-bold tracking-[0.14em] uppercase text-[#1A1A1A] leading-none">
+                    <span className="font-sans text-[4.5px] sm:text-[5px] font-bold tracking-[0.14em] uppercase text-[#1A1A1A]/85 leading-none shrink-0">
                       INDEX
                     </span>
                     <span
                       id="cassette-label-handwritten-artist"
-                      className="font-sans text-[4.5px] sm:text-[5px] font-medium uppercase tracking-wider text-[#4A4A45] truncate leading-none"
+                      className="font-sans text-[4.5px] sm:text-[5px] font-semibold uppercase tracking-wider text-[#2C2C28] truncate leading-none"
                     >
                       {isStandby ? 'LOW NOISE HIGH OUTPUT' : track.artist}
                     </span>
                   </div>
                   <p
                     id="cassette-label-handwritten-title"
+                    data-testid="cassette-label-handwritten-title"
                     style={{
-                      fontFamily: "'Permanent Marker', 'Caveat', 'Kalam', cursive",
-                      color: '#161618',
-                      transform: 'rotate(-0.5deg)',
+                      fontFamily: "'Permanent Marker', 'Marker Felt', 'Caveat', cursive",
+                      color: '#141418',
+                      transform: 'rotate(-0.8deg)',
+                      textShadow: '0 0.4px 0.8px rgba(20, 20, 24, 0.24)',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      maxWidth: '88%',
                     }}
-                    className="cas-handwritten relative z-10 font-normal text-[7.5px] sm:text-[8.5px] leading-none truncate pl-2"
+                    className="cas-handwritten relative z-10 mx-auto font-normal text-[7.5px] sm:text-[9px] leading-none text-center"
                   >
                     {isStandby ? 'CHF 90 MIXTAPE' : track.title}
                   </p>
                 </div>
 
-                {/* ZONE 2: Center Vibrant Orange Band (#F25C05) + Side 'A' + Recessed Matte-Black Window */}
+                {/* ZONE 2: Center Band + Cut-Out Polycarbonate Tape-Reel Window (z-20 above label art) */}
                 <div
-                  style={{ backgroundColor: '#F25C05' }}
-                  className="relative w-full flex-1 min-h-[22px] px-1.5 py-[2px] flex items-center justify-between gap-1"
+                  style={{
+                    backgroundColor: showCassettePaperAlbumArt ? 'transparent' : '#F25C05',
+                  }}
+                  className="relative z-20 w-full flex-1 min-h-[22px] px-1.5 py-[3px] flex items-center justify-between gap-1"
                 >
-                  {/* Side 'A' Bold Black Mark on Left Edge of Orange Band */}
-                  <span className="font-sans font-black text-[9px] sm:text-[10.5px] text-[#1A1A1A] leading-none shrink-0 pl-0.5">
+                  {/* Side 'A' Bold Mark on Left Edge */}
+                  <span
+                    style={{
+                      backgroundColor: showCassettePaperAlbumArt
+                        ? 'rgba(246, 241, 228, 0.86)'
+                        : 'transparent',
+                    }}
+                    className="font-sans font-black text-[8px] sm:text-[9.5px] text-[#141418] leading-none shrink-0 px-0.5 rounded-[1px]"
+                  >
                     A
                   </span>
 
-                  {/* Wide Recessed Matte-Black Viewing Window Frame (#141414) */}
+                  {/* Wide Recessed Polycarbonate Tape-Reel Viewing Window Frame (#141414) Layered Above Paper Label Art */}
                   <div
+                    id="cassette-reel-window"
                     style={{ backgroundColor: '#141414' }}
-                    className="relative flex-1 h-full rounded-[2px] border border-black/90 shadow-[inset_0_2px_5px_rgba(0,0,0,0.95)] flex items-center justify-between px-1.5 sm:px-2 overflow-hidden"
+                    className="relative z-20 flex-1 h-[84%] rounded-[2px] border border-black/90 shadow-[inset_0_2px_5px_rgba(0,0,0,0.95),0_0_0_1px_rgba(255,255,255,0.22)] flex items-center justify-between px-1.5 sm:px-2 overflow-hidden"
                   >
                     <CassetteSprocketHub
                       id="cassette-left-hub"
@@ -2505,9 +2632,16 @@ export const CassetteDeck = React.memo<TurntableDeckProps>(
                   </div>
                 </div>
 
-                {/* ZONE 3: Lower Cream Technical Footer Strip */}
-                <div className="w-full h-[22%] min-h-[10px] px-1.5 flex items-center justify-between bg-[#ECECE6] border-t border-[#D8D4C8] shrink-0">
-                  <span className="font-sans text-[4px] sm:text-[4.5px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A] leading-none truncate">
+                {/* ZONE 3: Lower Technical Footer Strip */}
+                <div
+                  style={{
+                    backgroundColor: showCassettePaperAlbumArt
+                      ? 'rgba(246, 241, 228, 0.56)'
+                      : '#ECECE6',
+                  }}
+                  className="relative z-10 w-full h-[16%] min-h-[8px] px-1.5 flex items-center justify-between border-t border-[#D8D4C8]/65 shrink-0"
+                >
+                  <span className="font-sans text-[4px] sm:text-[4.5px] font-bold tracking-[0.06em] uppercase text-[#141418] leading-none truncate">
                     TYPE I (NORMAL) POSITION
                   </span>
                   <span
@@ -2524,7 +2658,7 @@ export const CassetteDeck = React.memo<TurntableDeckProps>(
                     >
                       CHF
                     </span>
-                    <span className="font-sans text-[6.5px] sm:text-[7.5px] font-black text-[#1A1A1A]">
+                    <span className="font-sans text-[6.5px] sm:text-[7.5px] font-black text-[#141418]">
                       90
                     </span>
                   </div>
@@ -2664,6 +2798,22 @@ export const CassetteDeck = React.memo<TurntableDeckProps>(
             </span>
           </div>
         </div>
+
+        {/* PART 3.3 (PC/Laptop Only): Identical Duplicate Lower Horizontal Bar Directly Below the Cassette Player
+            with matching horizontal inset and vertical clearance so it frames the cassette symmetrically without touching left/right vertical bars */}
+        {isDesktopLaptop && (
+          <div
+            id="cas-lower-divider-bar"
+            data-testid="cas-lower-divider-bar"
+            style={{
+              width: `${geo.cassetteDoorWidthPx}px`,
+              maxWidth: 'calc(100% - 44px)',
+            }}
+            className="mt-[6px] h-[8px] rounded-b-[2px] bg-gradient-to-b from-[#FFFFFF] via-[#D0D3D6] to-[#8C9094] border-x border-b border-[#5A5E62] shadow-[0_2px_4px_rgba(0,0,0,0.45)] flex items-center justify-center shrink-0 z-30"
+          >
+            <span className="w-[38%] h-[4px] rounded-[1px] bg-[#686C70] border border-[#45484E] shadow-inner" />
+          </div>
+        )}
       </div>
     );
 
@@ -2987,7 +3137,13 @@ export const CassetteDeck = React.memo<TurntableDeckProps>(
           <div
             id="cas-upper-fascia-tier"
             className={`relative z-20 w-full ${
-              isCompactLandscape ? 'px-2 py-0.5' : isMobilePortrait ? 'px-1.5 pt-1 pb-0.5' : 'px-2 sm:px-3 pt-1.5 pb-1.5'
+              isCompactLandscape
+                ? 'px-2 py-0.5'
+                : isMobilePortrait
+                  ? 'px-1.5 pt-1 pb-0.5'
+                  : isDesktopLaptop
+                    ? 'px-2 sm:px-3 pt-1.5 pb-[2px]'
+                    : 'px-2 sm:px-3 pt-1.5 pb-1.5'
             } flex flex-col justify-between shrink-0`}
           >
             {/* Row 1: Full-Width Wide AM/FM Radio Tuner Window */}
@@ -3195,10 +3351,11 @@ export const CassetteDeck = React.memo<TurntableDeckProps>(
                         isAnimating={speakerCanPulse}
                         pulseScale={bassPulseMetrics.coneScale}
                         dustCapScale={bassPulseMetrics.dustCapScale}
+                        isDesktopLaptop={isDesktopLaptop}
                         showUpperAuxSpeakers={true}
                       />
                     </div>
-                    {/* Molded Rectangular Base Trim Indents Matching Reference Photo */}
+                    {/* Molded Rectangular Base Skirt Indents Matching Reference Photo */}
                     <div aria-hidden="true" className="w-full flex items-center justify-around px-2 pt-1 shrink-0">
                       {[0, 1, 2, 3].map((i) => (
                         <span
@@ -3212,26 +3369,49 @@ export const CassetteDeck = React.memo<TurntableDeckProps>(
                   {/* LEFT VERTICAL PANEL SEAM (width: 2px, #707478 / #F0F2F4) */}
                   <div aria-hidden="true" className="cas-vertical-parting-seam h-full shrink-0" />
 
-                  {/* CENTER COLUMN (44% width): Full-Width Cassette Compartment Bay + HUD + Taller EQ + Piano Transport */}
+                  {/* CENTER COLUMN (44% width):
+                      - On PC/Laptop (isDesktopLaptop):
+                        1. Taller 5-Band Graphic Equalizer (4px-8px below Pitch & Volume controls)
+                        2. Central Cassette Bay (framed by upper & lower horizontal divider bars with positive side clearance)
+                        3. Relocated Time Display + Analog VU Meters HUD (strictly between lower cassette bar and transport buttons)
+                        4. 6-Button Mechanical Piano-Key Transport Assembly
+                      - On Mobile Landscape (isCompactLandscape):
+                        Preserves compact HUD + Cassette Bay + Transport layout untouched */}
                   <div
                     style={{ width: `${geo.centerColumnPct}%` }}
                     className={`${
-                      isCompactLandscape ? 'min-w-[180px] py-0.5' : 'min-w-[230px] py-1'
+                      isCompactLandscape
+                        ? 'min-w-[180px] py-0.5'
+                        : isDesktopLaptop
+                          ? 'min-w-[230px] pt-[2px] pb-1'
+                          : 'min-w-[230px] py-1'
                     } h-full flex flex-col items-center justify-between px-1.5 shrink-0`}
                   >
-                    <div
-                      className={`my-auto w-full flex flex-col items-center ${
-                        isCompactLandscape ? 'gap-[2px]' : 'gap-[4px] sm:gap-[6px]'
-                      }`}
-                    >
-                      {renderCentralPlaybackHudBar()}
-                      {/* Taller 5-Band Graphic Equalizer Directly Above Cassette Holder on Desktop; Completely Hidden in Mobile Landscape */}
-                      {!isCompactLandscape && renderGraphicEqualizerModule(true)}
-                      <div className="w-full flex items-center justify-center">
-                        {renderCentralCassetteBayAssembly()}
-                      </div>
-                    </div>
-                    {renderBottomPianoKeyTransportArray()}
+                    {isDesktopLaptop ? (
+                      <>
+                        {renderGraphicEqualizerModule(true)}
+                        <div className="w-full flex items-center justify-center">
+                          {renderCentralCassetteBayAssembly()}
+                        </div>
+                        {renderCentralPlaybackHudBar()}
+                        {renderBottomPianoKeyTransportArray()}
+                      </>
+                    ) : (
+                      <>
+                        <div
+                          className={`my-auto w-full flex flex-col items-center ${
+                            isCompactLandscape ? 'gap-[2px]' : 'gap-[4px] sm:gap-[6px]'
+                          }`}
+                        >
+                          {renderCentralPlaybackHudBar()}
+                          {!isCompactLandscape && renderGraphicEqualizerModule(true)}
+                          <div className="w-full flex items-center justify-center">
+                            {renderCentralCassetteBayAssembly()}
+                          </div>
+                        </div>
+                        {renderBottomPianoKeyTransportArray()}
+                      </>
+                    )}
                   </div>
 
                   {/* RIGHT VERTICAL PANEL SEAM (width: 2px, #707478 / #F0F2F4) */}
@@ -3250,6 +3430,7 @@ export const CassetteDeck = React.memo<TurntableDeckProps>(
                         isAnimating={speakerCanPulse}
                         pulseScale={bassPulseMetrics.coneScale}
                         dustCapScale={bassPulseMetrics.dustCapScale}
+                        isDesktopLaptop={isDesktopLaptop}
                         showUpperAuxSpeakers={true}
                       />
                     </div>
@@ -3267,12 +3448,12 @@ export const CassetteDeck = React.memo<TurntableDeckProps>(
 
               {/* ===================================================================
                   SEPARATE PLASTIC CASSETTE STORAGE CASE / SLEEVE (#album-art-holder-box)
-                  Double-clicking / double-tapping smoothly animates out (220ms, scale 0.94) and syncs with Global Hide Box Art.
+                  Hidden because album artwork is now printed directly onto the cassette paper label inside the central cassette deck (Part 1.1).
                   =================================================================== */}
               <div
                 ref={holderHomeSlotRef}
                 id="album-art-holder-home-slot"
-                aria-hidden={hideBoxArt ? 'true' : undefined}
+                aria-hidden="true"
                 style={{
                   right: isMobilePortrait ? '6px' : '10px',
                   bottom: isMobilePortrait ? '54px' : '8px',
@@ -3280,13 +3461,10 @@ export const CassetteDeck = React.memo<TurntableDeckProps>(
                   height: `${cassetteBoxDims.height}px`,
                   transform: `${isMobilePortrait ? 'scale(0.56) ' : ''}scale(${hideBoxArt ? 0.94 : 1})`,
                   transformOrigin: isMobilePortrait ? 'bottom right' : 'center center',
-                  opacity: hideBoxArt ? 0 : 1,
-                  pointerEvents: hideBoxArt ? 'none' : 'none',
-                  transition: prefersReducedMotion
-                    ? 'none'
-                    : 'opacity 220ms ease, transform 220ms ease',
+                  opacity: 0,
+                  pointerEvents: 'none',
                 }}
-                className="pointer-events-none absolute z-45 flex items-center justify-center select-none"
+                className="hidden pointer-events-none absolute z-45 items-center justify-center select-none"
               >
                 <div
                   id="album-art-holder-box"
@@ -3371,14 +3549,21 @@ export const CassetteDeck = React.memo<TurntableDeckProps>(
             </div>
           </div>
 
-          {/* Section 2.5: Centered 80s Aesthetic Lyrics Bar (Directly Below Cassette Player on Desktop & Landscape) */}
+          {/* Section 2.5 & Part 3.2: Centered 80s Aesthetic Lyrics Bar (Directly Below Cassette Player on Desktop & Landscape) */}
           {!isMobilePortrait && (
             <div
               id="lyrics-strip-slot"
               data-lyrics-alignment="center-below-cassette"
+              style={{
+                marginLeft: 'auto',
+                marginRight: 'auto',
+                alignSelf: 'center',
+                textAlign: 'center',
+                justifyContent: 'center',
+              }}
               className={`relative z-20 mx-auto w-full rounded-none ${
                 isCompactLandscape ? 'h-[26px] max-h-[26px]' : 'h-[40px] sm:h-[44px] max-h-[44px]'
-              } border-t-2 border-[#565A62] bg-[#101215] flex items-center justify-center overflow-hidden shrink-0`}
+              } border-t-2 border-[#565A62] bg-[#101215] flex items-center justify-center text-center overflow-hidden shrink-0`}
             >
               <SyncedLyricsPanel
                 track={track}

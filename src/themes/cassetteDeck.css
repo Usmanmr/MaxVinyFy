@@ -570,43 +570,72 @@
   }
 }
 
-/* Mobile Horizontal (Landscape) Screen Optimization:
-   Completely hide the 5-Band Graphic Equalizer in mobile landscape and use 1-column vertical Cassette Rack */
+/* PART 2.3: Mobile Horizontal (Landscape) Screen Optimization:
+   Completely hide the 5-Band Graphic Equalizer in mobile landscape, size the TV compactly so the playlist cassette box gets guaranteed non-zero height, and enable smooth vertical scrolling through all cassette tapes */
 @media (max-height: 580px) and (orientation: landscape) {
   [data-theme="cassette-deck"] #cas-graphic-eq {
     display: none !important;
+  }
+
+  [data-theme="cassette-deck"] #retro-tv-chassis {
+    max-height: 148px !important;
+    height: 148px !important;
+  }
+
+  [data-theme="cassette-deck"] #playlist-queue {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    min-width: 180px !important;
+    height: 100% !important;
+    min-height: 170px !important;
+    overflow: hidden;
   }
 
   [data-theme="cassette-deck"] #playlist-tracks-scroll {
     display: flex !important;
     flex-direction: column;
     gap: 6px;
-    overflow-y: auto;
+    overflow-y: auto !important;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  [data-theme="cassette-deck"] #playlist-tracks-scroll [data-cas-track-slot] {
+    flex-shrink: 0 !important;
+    min-height: 44px;
   }
 }
 
-/* Mobile Vertical (Portrait) Optimization:
-   Single non-scrolling 100vw x 100dvh viewport with Boombox + 2-Column Cassette Playlist Selector below */
+/* PART 2.2: Mobile Vertical (Portrait) View — Unlock Document & Container Scrolling
+   Stacks TV -> Boombox -> Cassette Playlist Box in natural document flow so the user can scroll down to see and tap all cassette tapes */
 @media (max-width: 767px) and (orientation: portrait) {
-  [data-theme="cassette-deck"].app-viewport-shell {
-    width: 100vw;
-    height: 100dvh;
+  html.theme-cassette-mobile-portrait,
+  body.theme-cassette-mobile-portrait,
+  .cassette-mobile-portrait-shell,
+  .cassette-mobile-portrait-root,
+  [data-theme="cassette-deck"].app-viewport-shell,
+  [data-theme="cassette-deck"] .main-deck-grid {
+    height: auto !important;
     min-height: 100dvh;
-    max-height: 100dvh;
-    overflow: hidden;
+    max-height: none !important;
+    overflow-y: auto !important;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  [data-theme="cassette-deck"].app-viewport-shell {
+    width: 100%;
     padding-top: calc(env(safe-area-inset-top, 0px) + 4px);
-    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 4px);
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
     padding-left: 6px;
     padding-right: 6px;
   }
 
   [data-theme="cassette-deck"] .main-deck-grid {
-    flex: 1;
-    min-height: 0;
-    height: 100%;
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 8px;
   }
 
   [data-theme="cassette-deck"] #retro-tv {
@@ -617,23 +646,39 @@
   [data-theme="cassette-deck"] #retro-tv-chassis {
     width: 100% !important;
     max-width: 100% !important;
-    height: clamp(175px, 28dvh, 240px) !important;
+    height: clamp(175px, 27dvh, 228px) !important;
     box-sizing: border-box;
     margin-inline: auto;
   }
 
   [data-theme="cassette-deck"] #turntable {
     flex: 0 0 auto;
-    min-height: 0;
-    height: auto;
+    min-height: 470px;
+    height: 475px;
     overflow: visible;
   }
 
   [data-theme="cassette-deck"] #playlist-queue {
     display: flex !important;
-    flex: 1 1 0%;
-    min-height: 112px;
-    overflow: hidden;
+    visibility: visible !important;
+    opacity: 1 !important;
+    flex: 0 0 auto !important;
+    width: 100%;
+    height: auto !important;
+    min-height: 360px !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  }
+
+  [data-theme="cassette-deck"] #playlist-tracks-scroll {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow-y: visible !important;
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px) !important;
   }
 
   [data-theme="cassette-deck"] #cas-bottom-transport-well {
@@ -646,4 +691,18 @@
   }
 }
 
+/* PART 3: PC / Laptop Full-Screen ONLY (@media (min-width: 1024px)) */
+@media (min-width: 1024px) {
+  [data-theme="cassette-deck"] #lyrics-strip-slot {
+    margin-left: auto !important;
+    margin-right: auto !important;
+    align-self: center !important;
+    text-align: center !important;
+    justify-content: center !important;
+  }
 
+  [data-theme="cassette-deck"] [data-lyrics-toolbar="cassette-right-controls"],
+  [data-theme="cassette-deck"] #album-art-holder-home-slot {
+    display: none !important;
+  }
+}

@@ -14,7 +14,11 @@ import {
   type Win98PcPowerPhase,
   type Win98BsodPhase,
 } from '../utils/pcWinampLogic';
-import { Dell1998Monitor, Dell1998CpuTower } from './pcwinamp/Dell1998Hardware';
+import {
+  Dell1998Monitor,
+  Dell1998CpuTower,
+  Dell1998HorizontalDesktopCpu,
+} from './pcwinamp/Dell1998Hardware';
 import { FloppyDiskDeskItem } from './pcwinamp/FloppyDiskDeskItem';
 import {
   WinampThingerModule,
@@ -42,6 +46,10 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
     onToggleHideBoxArt,
     viewportLayout,
     playlistTracks = [],
+    playlistName = 'Spotify Playlist',
+    playlists = [],
+    activePlaylistId,
+    onSelectPlaylist,
     seekEvent,
     onTogglePlay,
     onStop,
@@ -657,7 +665,13 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
     const handleToggleEqEnabled = useCallback(() => setEqEnabled((e) => !e), []);
     const handleToggleEqAuto = useCallback(() => setEqAuto((a) => !a), []);
     const handleEjectCd = useCallback(() => retroAudio.triggerFloppySeekCue(), []);
-    const handleSelectTrack = useCallback((id: string) => onSelectTrack?.(id), [onSelectTrack]);
+    const handleSelectTrack = useCallback(
+      (id: string) => {
+        triggerFloppySeekBurst();
+        onSelectTrack?.(id);
+      },
+      [onSelectTrack, triggerFloppySeekBurst]
+    );
 
     const effectiveBootStage: Win98BootStage =
       bsodPhase === 'recovery-boot' ? 'splash' : bootStage;
@@ -699,6 +713,12 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
       onToggleRepeatOne,
       onToggleShuffle,
       onOpenSpotifyModal,
+      playlistTracks,
+      playlistName,
+      playlists,
+      activePlaylistId,
+      onSelectPlaylist,
+      onSelectTrack: handleSelectTrack,
     };
 
     const sharedPlaylistProps = {
@@ -716,10 +736,10 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
     };
 
     /* =========================================================================
-       MOBILE PORTRAIT (< 768px & portrait): Clean 3-Row Stack
-       Row 1 (clamp(210px, 34dvh, 290px)): Guaranteed-visible 4:3 CRT + CPU Tower
-       Row 2 (76px, collapsed to 0px if hideBoxArt): Horizontal oak floppy shelf
-       Row 3 (minmax(0, 1fr)): Thumb-sized Transport/Spectrum + Full-Width Library
+       PART 5: MOBILE PORTRAIT (< 768px & portrait): Classic Horizontal Desktop Dell PC Stack
+       1. Top: 1998 Dell CRT Monitor + Round Swivel Stand
+       2. Directly Below Monitor: Horizontal Desktop-Style Dell CPU Case (width: 96%)
+       3. Below CPU: Winamp Playlist / Library + Pinned Full-Width Bottom Transport Bar
        ========================================================================= */
     if (isMobilePortrait) {
       const showMobileFloppies = !hideBoxArt && floppyDeskItems.length > 0;
@@ -731,49 +751,53 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
           style={{
             display: 'grid',
             gridTemplateRows: showMobileFloppies
-              ? 'auto 76px minmax(0, 1fr)'
+              ? 'auto 68px minmax(0, 1fr)'
               : 'auto minmax(0, 1fr)',
             rowGap: '6px',
             padding:
-              'calc(env(safe-area-inset-top, 0px) + 6px) 10px calc(env(safe-area-inset-bottom, 0px) + 6px)',
+              'calc(env(safe-area-inset-top, 0px) + 6px) 10px calc(env(safe-area-inset-bottom, 0px) + 4px)',
           }}
           className="w-full h-full min-h-0 overflow-hidden"
         >
-          {/* Row 1: CRT Monitor + CPU Tower Rig Flush on Contained Tilted Desk Ledge */}
+          {/* Row 1: Vertical Hardware Stack (CRT Monitor + Round Stand Seated Solidly on Horizontal Desktop CPU) */}
           <div
-            style={{ height: 'clamp(210px, 34dvh, 290px)' }}
-            className="relative w-full min-h-0 flex flex-col justify-end overflow-hidden"
+            data-testid="pcw-mobile-vertical-hardware-stack"
+            className="relative w-full min-h-0 flex flex-col items-center justify-end overflow-hidden"
           >
-            <div className="pcw-hardware-rig relative z-20 h-[92%] w-full items-end justify-center gap-[8px]">
+            <div className="relative z-20 w-full flex flex-col items-center justify-end">
               <div
-                style={{ aspectRatio: '1.05 / 1', maxWidth: '68vw' }}
-                className="h-full min-w-[150px] min-h-0 flex items-end justify-center shrink-0"
+                style={{
+                  width: '100%',
+                  height: 'clamp(176px, 26dvh, 224px)',
+                }}
+                className="flex items-end justify-center shrink-0"
               >
                 <Dell1998Monitor {...sharedMonitorProps} compact={true} />
               </div>
-              <div className="h-full max-w-[26vw] min-w-0 min-h-0 flex items-end justify-start shrink-0">
-                <Dell1998CpuTower
-                  isPlaying={isPlaying}
-                  floppyLedActive={floppyLedActive}
-                  hddBootFlicker={hddBootFlickerActive}
-                  pcPoweredOn={pcPowerPhase !== 'off'}
-                  compact={true}
-                  onTogglePower={handleToggleCpuPower}
-                  onEjectCd={handleEjectCd}
-                  onPressFloppyEject={handleEjectActiveFloppy}
-                />
-              </div>
+
+              {/* Directly Below Monitor Round Stand: Horizontal Desktop Putty-Beige Dell CPU Case */}
+              <Dell1998HorizontalDesktopCpu
+                isPlaying={isPlaying}
+                floppyLedActive={floppyLedActive}
+                hddBootFlicker={hddBootFlickerActive}
+                pcPoweredOn={pcPowerPhase !== 'off'}
+                compact={true}
+                onTogglePower={handleToggleCpuPower}
+                onEjectCd={handleEjectCd}
+                onPressFloppyEject={handleEjectActiveFloppy}
+              />
             </div>
+
             {/* Contained Tilted Desk Ledge */}
             <div
               aria-hidden="true"
-              className="pcw-desk-surface-wrapper relative z-10 w-full -mt-[10px] shrink-0 pointer-events-none overflow-hidden"
+              className="pcw-desk-surface-wrapper relative z-10 w-full -mt-[6px] shrink-0 pointer-events-none overflow-hidden"
             >
-              <div className="pcw-tilted-desk-plane h-[14px] w-full rounded-[3px]" />
+              <div className="pcw-tilted-desk-plane h-[12px] w-full rounded-[3px]" />
             </div>
           </div>
 
-          {/* Row 2 (76px): Horizontal Scrollable Oak Shelf of 60x58px 3.5" Floppies */}
+          {/* Row 2 (68px): Horizontal Scrollable Oak Shelf of 3.5" Floppies */}
           {showMobileFloppies && (
             <div
               style={{
@@ -783,12 +807,12 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
                   ? 'none'
                   : 'opacity 220ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
               }}
-              className="pcw-desk-surface-wrapper h-[76px] w-full rounded-[4px] overflow-hidden"
+              className="pcw-desk-surface-wrapper h-[68px] w-full rounded-[4px] overflow-hidden"
             >
               <div
                 id="pcw-mobile-floppy-strip"
                 data-no-drawer-swipe="true"
-                className="pcw-tilted-desk-plane h-full w-full px-1.5 py-[6px] flex items-center gap-[10px] overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                className="pcw-tilted-desk-plane h-full w-full px-1.5 py-[4px] flex items-center gap-[10px] overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               >
                 {floppyDeskItems.map((item) => (
                   <FloppyDiskDeskItem
@@ -805,19 +829,17 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
             </div>
           )}
 
-          {/* Row 3 (minmax(0, 1fr)): Thumb-Sized Winamp Transport/Spectrum + Full-Width Library */}
-          <div className="min-h-0 min-w-0 w-full flex flex-col gap-[6px] overflow-hidden">
+          {/* Row 3 (minmax(0, 1fr)): Full-Width Winamp Playlist / Library + Pinned Bottom Transport Bar */}
+          <div className="min-h-0 min-w-0 w-full flex flex-col gap-[5px] overflow-hidden">
+            <WinampPlaylistModule {...sharedPlaylistProps} compact={true} />
             <WinampCompactTransportBar
               isPlaying={isPlaying}
               isStandby={isStandby}
-              eqEnabled={eqEnabled}
               onTogglePlay={onTogglePlay}
               onStop={onStop}
               onPrevious={onPrevious}
               onNext={onNext}
-              onToggleEqEnabled={handleToggleEqEnabled}
             />
-            <WinampPlaylistModule {...sharedPlaylistProps} compact={true} />
           </div>
         </div>
       );

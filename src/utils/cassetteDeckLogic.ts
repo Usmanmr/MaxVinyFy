@@ -1034,7 +1034,7 @@ export function getMirroredUpperAuxiliarySpeakers(
     role: 'mid-range-driver',
     position: 'outer',
     label: 'UPPER MID',
-    diameterPxDesktop: 52,
+    diameterPxDesktop: 66,
     diameterPxMobile: 40,
     diameterRatioToOuter: 1,
   };
@@ -1043,7 +1043,7 @@ export function getMirroredUpperAuxiliarySpeakers(
     role: 'piezo-tweeter',
     position: 'inner',
     label: 'HF TWEETER',
-    diameterPxDesktop: 26,
+    diameterPxDesktop: 33,
     diameterPxMobile: 20,
     diameterRatioToOuter: 0.5,
   };
@@ -1059,15 +1059,19 @@ export interface UpperDualRoundSpeakerPairMetrics {
 /**
  * Computes the outer larger auxiliary speaker diameter and the inner auxiliary speaker diameter
  * at an exact 50% (0.5) ratio directly above the lowered circular main woofer.
+ * On PC/Laptop (isDesktopLaptop = true), enlarges the diameter by ~25% while keeping 1:1 circular geometry.
  */
 export function computeUpperDualRoundSpeakerPairMetrics(
   mainWooferSizePx: number,
-  isMobilePortrait = false
+  isMobilePortrait = false,
+  isDesktopLaptop = false
 ): UpperDualRoundSpeakerPairMetrics {
   const safeWoofer = Number.isFinite(mainWooferSizePx) && mainWooferSizePx > 50 ? mainWooferSizePx : 120;
   const rawOuter = isMobilePortrait
     ? Math.max(22, Math.min(34, Math.round(safeWoofer * 0.34)))
-    : Math.max(32, Math.min(56, Math.round(safeWoofer * 0.38)));
+    : isDesktopLaptop
+      ? Math.max(42, Math.min(70, Math.round(safeWoofer * 0.48)))
+      : Math.max(32, Math.min(56, Math.round(safeWoofer * 0.38)));
   // Ensure even pixel width so innerDiameterPx === outerDiameterPx * 0.5 exactly
   const outerDiameterPx = rawOuter % 2 === 0 ? rawOuter : rawOuter + 1;
   const innerDiameterPx = outerDiameterPx * 0.5;

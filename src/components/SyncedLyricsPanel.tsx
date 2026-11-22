@@ -812,6 +812,7 @@ export const SyncedLyricsPanel = React.memo<SyncedLyricsPanelProps>(
 
           {/* Top Status & Micro-Switch Strip */}
           <div
+            data-lyrics-toolbar={isCassetteTheme ? 'cassette-right-controls' : undefined}
             className={`relative z-30 flex items-center justify-between gap-1 ${
               isAuroraTheme
                 ? 'border-b border-white/[0.1] pb-1 mb-0.5'
@@ -822,7 +823,7 @@ export const SyncedLyricsPanel = React.memo<SyncedLyricsPanelProps>(
                   : isClickWheelTheme
                     ? cwBorderClass
                     : isCassetteTheme
-                      ? 'order-last border-l border-white/20 pl-2 ml-1 shrink-0'
+                      ? 'lg:hidden order-last border-l border-white/20 pl-2 ml-1 shrink-0'
                       : isReelTheme
                         ? 'border-b border-[#5a3210]/30 pb-[1px]'
                         : 'border-b border-amber-400/15 pb-[1px]'
@@ -831,7 +832,7 @@ export const SyncedLyricsPanel = React.memo<SyncedLyricsPanelProps>(
             {isCassetteTheme && (
               <span
                 style={{ color: phosphorDim }}
-                className="hidden md:inline font-['VT323',monospace] text-[12px] tracking-[0.12em] uppercase font-bold shrink-0 mr-1"
+                className="hidden md:inline lg:hidden font-['VT323',monospace] text-[12px] tracking-[0.12em] uppercase font-bold shrink-0 mr-1"
               >
                 80S·SYNC
               </span>

@@ -251,3 +251,140 @@ export function computeBsodTriggerDelayMs(
   }
   return Math.round((22 + r * 43) * 1000);
 }
+
+export interface Win98ExplorerDriveItem {
+  id: string;
+  driveLetter: string;
+  title: string;
+  subtitle: string;
+  kind: 'system' | 'playlist' | 'load-spotify';
+  playlistId?: string;
+  tracks: TrackItem[];
+  totalDurationSec: number;
+}
+
+export const WIN98_C_DRIVE_SYSTEM_FOLDERS = [
+  { id: 'c-windows', name: 'Windows', subtitle: 'System Files' },
+  { id: 'c-program-files', name: 'Program Files', subtitle: 'Applications' },
+  { id: 'c-winamp', name: 'Winamp', subtitle: 'Nullsoft Winamp 2.91' },
+] as const;
+
+export function formatExplorerDurationSummary(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(Number.isFinite(totalSeconds) ? totalSeconds : 0));
+  if (safe <= 0) return '0m';
+  const hours = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  const secs = safe % 60;
+  if (hours > 0) {
+    return `${hours}h ${mins}m`;
+  }
+  if (mins > 0) {
+    return secs > 0 ? `${mins}m ${secs}s` : `${mins}m`;
+  }
+  return `${secs}s`;
+}
+
+export function buildWin98MyComputerDrives(
+  playlists: ReadonlyArray<{ id: string; name: string; tracks?: readonly TrackItem[] }> = [],
+  fallbackTracks: readonly TrackItem[] = [],
+  fallbackPlaylistName = 'Spotify Playlist'
+): Win98ExplorerDriveItem[] {
+  const drives: Win98ExplorerDriveItem[] = [
+    {
+      id: 'drive-c',
+      driveLetter: 'C:',
+      title: 'Local Disk (C:)',
+      subtitle: 'Win98 System',
+      kind: 'system',
+      tracks: [],
+      totalDurationSec: 0,
+    },
+  ];
+
+  const filterValid = (items: readonly TrackItem[] = []): TrackItem[] =>
+    items.filter((t) => Boolean(t && t.id !== 'standby-empty' && t.durationSec > 0));
+
+  const validPlaylists: Array<{ id: string; name: string; tracks: TrackItem[] }> = [];
+  for (const pl of playlists) {
+    if (!pl || pl.id === 'standby-playlist') continue;
+    const valid = filterValid(pl.tracks || []);
+    if (valid.length > 0 || pl.name) {
+      validPlaylists.push({
+        id: pl.id,
+        name: pl.name || 'Spotify Playlist',
+        tracks: valid,
+      });
+    }
+  }
+
+  if (validPlaylists.length === 0) {
+    const fallbackValid = filterValid(fallbackTracks);
+    if (fallbackValid.length > 0) {
+      validPlaylists.push({
+        id: 'active-playlist',
+        name: fallbackPlaylistName || 'Spotify Playlist',
+        tracks: fallbackValid,
+      });
+    }
+  }
+
+  if (validPlaylists.length === 0) {
+    drives.push({
+      id: 'load-spotify',
+      driveLetter: 'D:',
+      title: 'Load Spotify (D:)',
+      subtitle: 'Load Spotify Playlist',
+      kind: 'load-spotify',
+      tracks: [],
+      totalDurationSec: 0,
+    });
+    return drives;
+  }
+
+  const driveLetters = 'DEFGHIJKLMNOPQRSTUVWXYZ';
+  validPlaylists.forEach((pl, idx) => {
+    const letterChar = driveLetters[Math.min(idx, driveLetters.length - 1)] || 'Z';
+    const driveLetter = `${letterChar}:`;
+    const totalSec = sumPlaylistDurationSec(pl.tracks);
+    const durLabel = formatExplorerDurationSummary(totalSec);
+    drives.push({
+      id: `drive-${letterChar.toLowerCase()}-${pl.id}`,
+      driveLetter,
+      title: `${pl.name} (${driveLetter})`,
+      subtitle: `${pl.tracks.length} ${pl.tracks.length === 1 ? 'song' : 'songs'} · ${durLabel}`,
+      kind: 'playlist',
+      playlistId: pl.id,
+      tracks: pl.tracks,
+      totalDurationSec: totalSec,
+    });
+  });
+
+  return drives;
+}
+
+export function formatWin98SongFolderLabel(indexZeroBased: number, title: string): string {
+  const num = String(Math.max(1, indexZeroBased + 1)).padStart(2, '0');
+  const cleanTitle = (title || 'Untitled Track').trim();
+  return `${num} - ${cleanTitle}`;
+}
+
+export function formatWin98ExplorerAddress(activeDrive: Win98ExplorerDriveItem | null): string {
+  if (!activeDrive) return 'My Computer';
+  return `${activeDrive.driveLetter}\\`;
+}
+
+export function formatWin98ExplorerStatusText(
+  activeDrive: Win98ExplorerDriveItem | null,
+  rootDriveCount: number
+): string {
+  if (!activeDrive) {
+    return `${Math.max(1, rootDriveCount)} object(s)`;
+  }
+  if (activeDrive.kind === 'system') {
+    return `${WIN98_C_DRIVE_SYSTEM_FOLDERS.length} object(s) · Win98 System`;
+  }
+  const count = activeDrive.tracks.length;
+  const dur = formatExplorerDurationSummary(activeDrive.totalDurationSec);
+  return `${count} object(s) · ${dur}`;
+}
+

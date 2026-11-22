@@ -328,12 +328,19 @@ test('getMirroredUpperAuxiliarySpeakers enforces outer larger / inner exact 50% 
   assert.equal(leftPair[0].diameterPxDesktop * 0.5, leftPair[1].diameterPxDesktop);
   assert.equal(leftPair[0].diameterPxMobile * 0.5, leftPair[1].diameterPxMobile);
 
-  const deskAux = computeUpperDualRoundSpeakerPairMetrics(150, false);
-  const mobAux = computeUpperDualRoundSpeakerPairMetrics(110, true);
+  const deskAux = computeUpperDualRoundSpeakerPairMetrics(150, false, false);
+  const deskLaptopAux = computeUpperDualRoundSpeakerPairMetrics(150, false, true);
+  const mobAux = computeUpperDualRoundSpeakerPairMetrics(110, true, false);
   assert.equal(deskAux.innerToOuterRatio, 0.5);
+  assert.equal(deskLaptopAux.innerToOuterRatio, 0.5);
   assert.equal(mobAux.innerToOuterRatio, 0.5);
   assert.equal(deskAux.innerDiameterPx, deskAux.outerDiameterPx * 0.5);
+  assert.equal(deskLaptopAux.innerDiameterPx, deskLaptopAux.outerDiameterPx * 0.5);
   assert.equal(mobAux.innerDiameterPx, mobAux.outerDiameterPx * 0.5);
+  assert.ok(
+    deskLaptopAux.outerDiameterPx >= Math.round(deskAux.outerDiameterPx * 1.2) &&
+      deskLaptopAux.outerDiameterPx <= Math.round(deskAux.outerDiameterPx * 1.32)
+  );
 
   assert.deepEqual(CASSETTE_EQ_DB_TICKS, ['+12dB', '+6dB', '0dB', '-6dB', '-12dB']);
   assert.equal(WTB_732_RACK_PALETTE.slotCharcoalHex, '#18191B');

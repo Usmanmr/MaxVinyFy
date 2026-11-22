@@ -18,6 +18,11 @@ import {
   computeBsodTriggerDelayMs,
   splitDesktopFloppyFlanks,
   formatWmp64StatusLabel,
+  formatExplorerDurationSummary,
+  buildWin98MyComputerDrives,
+  formatWin98SongFolderLabel,
+  formatWin98ExplorerAddress,
+  formatWin98ExplorerStatusText,
 } from './pcWinampLogic';
 import type { TrackItem } from './playerLogic';
 
@@ -121,5 +126,44 @@ describe('pcWinampLogic', () => {
     assert.equal(computeBsodTriggerDelayMs(0, 0, () => 0), 22000);
     assert.equal(computeBsodTriggerDelayMs(0, 0, () => 0.9999), 64996);
   });
+
+  it('builds Windows 98 My Computer drives (C: + playlist drives D:, E:, ...) and formats song folders', () => {
+    assert.equal(formatExplorerDurationSummary(15420), '4h 17m');
+    assert.equal(formatExplorerDurationSummary(240), '4m');
+
+    // Empty state: C: + Load Spotify (D:)
+    const emptyDrives = buildWin98MyComputerDrives([], []);
+    assert.equal(emptyDrives.length, 2);
+    assert.equal(emptyDrives[0].driveLetter, 'C:');
+    assert.equal(emptyDrives[0].title, 'Local Disk (C:)');
+    assert.equal(emptyDrives[1].kind, 'load-spotify');
+    assert.equal(emptyDrives[1].driveLetter, 'D:');
+
+    // Populated playlists: C:, D:, E:
+    const plTracks1 = [makeTrack(1), makeTrack(2)];
+    const plTracks2 = [makeTrack(3)];
+    const drives = buildWin98MyComputerDrives([
+      { id: 'pl-car', name: 'Spotify · Car', tracks: plTracks1 },
+      { id: 'pl-workout', name: 'Workout Mix', tracks: plTracks2 },
+    ]);
+    assert.equal(drives.length, 3);
+    assert.equal(drives[0].title, 'Local Disk (C:)');
+    assert.equal(drives[1].title, 'Spotify · Car (D:)');
+    assert.equal(drives[1].tracks.length, 2);
+    assert.ok(drives[1].subtitle.includes('2 songs'));
+    assert.equal(drives[2].title, 'Workout Mix (E:)');
+    assert.equal(drives[2].tracks.length, 1);
+
+    assert.equal(formatWin98SongFolderLabel(0, 'Smells Like Teen Spirit'), '01 - Smells Like Teen Spirit');
+    assert.equal(formatWin98SongFolderLabel(9, 'Everlong'), '10 - Everlong');
+
+    assert.equal(formatWin98ExplorerAddress(null), 'My Computer');
+    assert.equal(formatWin98ExplorerAddress(drives[0]), 'C:\\');
+    assert.equal(formatWin98ExplorerAddress(drives[1]), 'D:\\');
+
+    assert.equal(formatWin98ExplorerStatusText(null, drives.length), '3 object(s)');
+    assert.ok(formatWin98ExplorerStatusText(drives[1], drives.length).includes('2 object(s)'));
+  });
 });
+
 

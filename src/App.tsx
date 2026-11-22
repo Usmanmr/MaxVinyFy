@@ -417,6 +417,25 @@ export default function App() {
     };
   }, []);
 
+  const isCassetteMobilePortrait =
+    activeTheme.id === 'cassette-deck' && viewportLayout === 'mobile-portrait';
+
+  useEffect(() => {
+    const htmlEl = document.documentElement;
+    const bodyEl = document.body;
+    if (isCassetteMobilePortrait) {
+      htmlEl.classList.add('theme-cassette-mobile-portrait');
+      bodyEl.classList.add('theme-cassette-mobile-portrait');
+    } else {
+      htmlEl.classList.remove('theme-cassette-mobile-portrait');
+      bodyEl.classList.remove('theme-cassette-mobile-portrait');
+    }
+    return () => {
+      htmlEl.classList.remove('theme-cassette-mobile-portrait');
+      bodyEl.classList.remove('theme-cassette-mobile-portrait');
+    };
+  }, [isCassetteMobilePortrait]);
+
   // Visibility & Reduced-Motion listeners: pause all active loops when hidden
   useEffect(() => {
     const handleVisibilityChange = () => {
@@ -1834,6 +1853,8 @@ export default function App() {
       data-spotify-audio-muted={isTvFullscreen ? 'true' : 'false'}
       data-spotify-audio-playing={isPlaying && !isTvFullscreen ? 'true' : 'false'}
       className={`app-viewport-shell relative ${
+        isCassetteMobilePortrait ? 'cassette-mobile-portrait-shell ' : ''
+      }${
         isAuroraTheme
           ? 'bg-[#06070C] text-[#EAF2FF]'
           : isStreamlineTheme
@@ -1918,7 +1939,11 @@ export default function App() {
 
       <main className="relative z-10 flex-1 min-h-0 w-full flex flex-col">
         <div className={isStreamlineTheme ? 'sl-main-wrapper' : 'flex-1 min-h-0 w-full flex flex-col'}>
-          <div className={`main-deck-grid ${activeTheme.layout === 'fullbleed' ? 'grid-cols-1' : ''}`}>
+          <div
+            className={`main-deck-grid ${
+              isCassetteMobilePortrait ? 'cassette-mobile-portrait-root ' : ''
+            }${activeTheme.layout === 'fullbleed' ? 'grid-cols-1' : ''}`}
+          >
             {activeTheme.layout === 'fullbleed' ? (
               <div
                 id="turntable"
@@ -2164,7 +2189,7 @@ export default function App() {
                         id="playlist-queue"
                         className={`w-full flex flex-col justify-stretch rounded-[3px] ${
                           activeTheme.id === 'cassette-deck'
-                            ? 'flex-1 min-h-[118px]'
+                            ? 'h-auto min-h-[380px] shrink-0'
                             : isStreamlineTheme
                             ? 'h-[360px] min-h-[300px] shrink-0'
                             : 'h-[420px] min-h-[340px] shrink-0'
