@@ -86,6 +86,8 @@ import {
 import { ClickWheelHifiDock } from './clickwheel/ClickWheelHifiDock';
 import { ClickWheelEarbuds } from './clickwheel/ClickWheelEarbuds';
 import { useDoubleTapHideArt } from '../hooks/useDoubleTapHideArt';
+import { useThemeAssets } from '../utils/themeStyleManager';
+import clickWheelCss from '../themes/clickWheel.css?inline';
 import type { TurntableDeckProps } from './TurntableDeck';
 
 export interface ClickWheelDeckProps extends TurntableDeckProps {
@@ -266,6 +268,7 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
   isDeviceOnlyMode = false,
   onToggleDeviceOnlyMode,
 }) => {
+  useThemeAssets('click-wheel', clickWheelCss);
   const { doubleTapHideArtBind } = useDoubleTapHideArt(onToggleHideBoxArt);
   const isStandby = track.id === 'standby-empty' || track.durationSec <= 0;
   const activeLoopsEnabled = shouldRunActiveAnimationLoops(

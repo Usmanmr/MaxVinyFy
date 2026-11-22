@@ -250,7 +250,7 @@
 }
 
 [data-theme="pc-winamp"] .pcw-beige-abs-grain {
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.075'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgMTIwIDEyMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZmlsdGVyIGlkPSJuIj48ZmVUdXJidWxlbmNlIHR5cGU9ImZyYWN0YWxOb2lzZSIgYmFzZUZyZXF1ZW5jeT0iMC44NSIgbnVtT2N0YXZlcz0iMiIgc3RpdGNoVGlsZXM9InN0aXRjaCIvPjwvZmlsdGVyPjxyZWN0IHdpZHRoPSIxMjAiIGhlaWdodD0iMTIwIiBmaWx0ZXI9InVybCgjbikiIG9wYWNpdHk9IjAuMDc1Ii8+PC9zdmc+");
   pointer-events: none;
 }
 
@@ -408,6 +408,21 @@
   );
   background-size: 200% 100%;
   animation: pcwWin98BootBar 1.2s linear infinite;
+}
+
+@keyframes pcwHddLedFlicker {
+  0%, 49% {
+    background-color: #ff8c00;
+    box-shadow: 0 0 5px #ff8c00;
+  }
+  50%, 100% {
+    background-color: #463626;
+    box-shadow: none;
+  }
+}
+
+[data-theme="pc-winamp"] .pcw-hdd-led-flicker {
+  animation: pcwHddLedFlicker 150ms steps(1, end) infinite;
 }
 
 /* Windows 98 3D Raised & Sunken Bevels */

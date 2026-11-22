@@ -2,10 +2,8 @@ import React from 'react';
 import {
   Disc3,
   FileText,
-  Minus,
-  Plus,
+  Maximize2,
   SlidersHorizontal,
-  Volume2,
 } from 'lucide-react';
 import {
   APPLE_AQUA_ACTIVE_BLUE_HEX,
@@ -45,6 +43,7 @@ export interface ClickWheelHifiDockProps {
   onSelectUtilityPane: (pane: ClickWheelPaneId) => void;
   onStepVolume: (delta: number) => void;
   onToggleScaleMode?: () => void;
+  onToggleDeviceOnlyMode?: () => void;
 }
 
 const DOCK_UTILITY_BUTTONS: Array<{
@@ -86,6 +85,7 @@ export const ClickWheelHifiDock: React.FC<ClickWheelHifiDockProps> = React.memo(
     onSelectNanoColor,
     onSelectUtilityPane,
     onStepVolume,
+    onToggleDeviceOnlyMode,
   }) => {
     // PART 2.3: Desktop/Landscape Hi-Fi dock is completely hidden/unmounted on mobile portrait
     if (isMobilePortrait) {
@@ -300,7 +300,7 @@ export const ClickWheelHifiDock: React.FC<ClickWheelHifiDockProps> = React.memo(
                   className="absolute bottom-1.5 right-1.5 w-[5px] h-[5px] rounded-full bg-[#3A4048] border border-black/80 shadow-[inset_0_0.5px_0_rgba(255,255,255,0.3)]"
                 />
 
-                <div className="relative flex-1 min-h-0 flex items-center justify-around px-1">
+                <div className="relative flex-1 min-h-0 flex items-center justify-center gap-4 px-1">
                   <div
                     className={`cw-woofer-cone w-[72px] h-[72px] rounded-full bg-[radial-gradient(circle_at_50%_44%,#2B3138_0%,#15191D_62%,#0B0D10_100%)] border border-white/10 shadow-[inset_0_2px_7px_rgba(0,0,0,0.88)] flex items-center justify-center ${
                       activeLoopsEnabled ? 'opacity-95' : 'opacity-80'
@@ -349,52 +349,38 @@ export const ClickWheelHifiDock: React.FC<ClickWheelHifiDockProps> = React.memo(
               </div>
             </div>
 
-            {/* RIGHT UI CLUSTER: HORIZONTAL VOLUME ROCKER ON TOP + LYRICS + SETTINGS */}
+            {/* RIGHT UI CLUSTER: FOCUS MODE BUTTON + LYRICS + SETTINGS */}
             <div
               id="cw-dock-right-cluster"
               role="group"
-              aria-label="Volume and App Utility Controls"
+              aria-label="App Utility Controls"
               className="w-[162px] shrink-0 flex flex-col justify-center gap-1.5"
             >
-              {/* PART 1.2: Sleek Horizontal Pill/Capsule Volume Rocker Directly Above Lyrics */}
-              <div
-                id="cw-dock-horizontal-volume-rocker"
-                data-testid="cw-dock-horizontal-volume-rocker"
-                role="group"
-                aria-label="Speaker Volume Rocker"
-                style={UNIFORM_DOCK_BTN_STYLE}
-                className="cw-vol-rocker-bar w-full rounded-full overflow-hidden flex items-stretch justify-between select-none"
-              >
+              {onToggleDeviceOnlyMode && (
                 <button
-                  id="btn-cw-vol-down"
+                  id="btn-cw-focus-mode"
                   type="button"
-                  aria-label="Decrease Speaker Volume"
-                  onClick={() => onStepVolume(-0.08)}
-                  className="cw-vol-rocker-end cw-vol-rocker-left flex-1 h-full px-2.5 flex items-center justify-start gap-1 text-[#1D1D1F] cursor-pointer"
+                  aria-label="Enter Pure Focus Mode"
+                  onClick={onToggleDeviceOnlyMode}
+                  style={UNIFORM_DOCK_BTN_STYLE}
+                  className="cw-dock-recessed-btn w-full px-3 rounded-full justify-between gap-1.5 cursor-pointer whitespace-nowrap"
                 >
-                  <Minus className="w-3.5 h-3.5 stroke-[2.4]" />
-                </button>
-
-                <div className="flex items-center justify-center gap-1 px-1.5 pointer-events-none shrink-0 border-x border-[#D4D9E2]/80">
-                  <Volume2 className="w-3 h-3 text-[#007AFF]" />
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Maximize2 className="w-3.5 h-3.5 text-[#1D1D1F] shrink-0" />
+                    <span className="text-[11px] font-semibold text-[#1D1D1F] tracking-tight leading-none">
+                      Focus Mode
+                    </span>
+                  </div>
                   <span
-                    id="cw-dock-volume-readout"
-                    className="font-mono text-[9.5px] font-bold text-[#1D1D1F] tabular-nums"
-                  >
-                    {volumePct}%
-                  </span>
-                </div>
-
-                <button
-                  id="btn-cw-vol-up"
-                  type="button"
-                  aria-label="Increase Speaker Volume"
-                  onClick={() => onStepVolume(0.08)}
-                  className="cw-vol-rocker-end cw-vol-rocker-right flex-1 h-full px-2.5 flex items-center justify-end gap-1 text-[#1D1D1F] cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5 stroke-[2.4]" />
+                    aria-hidden="true"
+                    style={{
+                      backgroundColor: '#CBD5E1',
+                      boxShadow: 'none',
+                    }}
+                    className="w-[5.5px] h-[5.5px] rounded-full shrink-0"
+                  />
                 </button>
-              </div>
+              )}
 
               {DOCK_UTILITY_BUTTONS.map(({ id, label, Icon }) => {
                 const active = activePane === id;

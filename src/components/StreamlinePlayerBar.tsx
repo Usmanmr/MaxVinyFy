@@ -22,7 +22,8 @@ import {
   type TrackItem,
 } from '../utils/playerLogic';
 import { computeSeekHoverPreview } from '../utils/streamlineLogic';
-import { playbackClockStore, usePlaybackSecond } from '../utils/playbackStore';
+import { usePlaybackSecond } from '../utils/playbackStore';
+import { useBatterySaver } from '../utils/batterySaver';
 
 export interface StreamlinePlayerBarProps {
   track: TrackItem;
@@ -58,10 +59,16 @@ const StreamlineTinyClock = React.memo<{ isDocumentHidden: boolean }>(({ isDocum
   );
 
   useEffect(() => {
-    const sync = () => setClockText(formatConsoleClockAndDate(new Date()));
-    sync();
     if (isDocumentHidden) return;
-    return playbackClockStore.subscribeSecond(sync);
+    const sync = () => {
+      const next = formatConsoleClockAndDate(new Date());
+      setClockText((prev) =>
+        prev.timeText === next.timeText && prev.dateText === next.dateText ? prev : next
+      );
+    };
+    sync();
+    const id = window.setInterval(sync, 15000);
+    return () => window.clearInterval(id);
   }, [isDocumentHidden]);
 
   return (
@@ -113,6 +120,8 @@ export const StreamlinePlayerBar = React.memo<StreamlinePlayerBarProps>(
     onToggleNightMode,
     onScratch,
   }) => {
+    const batterySaver = useBatterySaver();
+    const effectiveLowPower = lowPowerMode || batterySaver.enabled;
     const isStandby = track.id === 'standby-empty' || track.durationSec <= 0;
     const currentSec = usePlaybackSecond();
     const safeDuration = Math.max(1, track.durationSec || 1);
@@ -243,7 +252,9 @@ export const StreamlinePlayerBar = React.memo<StreamlinePlayerBarProps>(
         id="streamline-player-bar"
         data-testid="streamline-player-bar"
         aria-label="Streamline Bottom Player Bar"
-        className={`z-40 w-full bg-[#161A20]/95 backdrop-blur-xl border-t border-white/[0.08] shadow-[0_-8px_24px_rgba(0,0,0,0.45)] ${
+        className={`z-40 w-full bg-[#161A20]/95 ${
+          compact || effectiveLowPower ? '' : 'backdrop-blur-xl'
+        } border-t border-white/[0.08] shadow-[0_-8px_24px_rgba(0,0,0,0.45)] ${
           compact
             ? 'relative px-3 py-1.5'
             : 'sticky bottom-0 md:relative px-3 sm:px-5 py-2 sm:py-2.5'

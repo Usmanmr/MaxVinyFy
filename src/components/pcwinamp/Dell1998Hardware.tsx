@@ -12,7 +12,7 @@ import {
   Power,
   X,
 } from 'lucide-react';
-import { buildCleanYouTubeEmbedUrl, type TrackItem } from '../../utils/playerLogic';
+import type { TrackItem } from '../../utils/playerLogic';
 import {
   formatWinampLcdTime,
   formatWin98SystemClock,
@@ -22,6 +22,84 @@ import {
   type Win98PcPowerPhase,
   type Win98BsodPhase,
 } from '../../utils/pcWinampLogic';
+import { buildYouTubeCandidateQueue } from '../../utils/youtubePlayer';
+import { useYouTubeVideoSlot } from '../GlobalYouTubePortal';
+import { usePlaybackSecond } from '../../utils/playbackStore';
+import { WinampAnalyzerCanvas } from './WinampAnalyzerCanvas';
+
+const CrtWinampTimerReadout = React.memo<{
+  remainingTimeMode: boolean;
+  durationSec: number;
+}>(({ remainingTimeMode, durationSec }) => {
+  const elapsedSec = usePlaybackSecond();
+  return (
+    <span
+      data-testid="winamp-lcd-timer"
+      className="font-mono text-[clamp(9.5px,4.5cqh,13px)] font-bold leading-none text-[#00FF00] tabular-nums tracking-wider"
+    >
+      {formatWinampLcdTime(elapsedSec, remainingTimeMode, durationSec)}
+    </span>
+  );
+});
+
+const CrtWinampSeekBar = React.memo<{
+  durationSec: number;
+  isStandby: boolean;
+  onSeek: (sec: number) => void;
+}>(({ durationSec, isStandby, onSeek }) => {
+  const elapsedSec = usePlaybackSecond();
+  const progressPct =
+    durationSec > 0 ? Math.max(0, Math.min(100, (elapsedSec / durationSec) * 100)) : 0;
+  return (
+    <input
+      type="range"
+      aria-label="Winamp Track Seek"
+      min={0}
+      max={Math.max(1, durationSec)}
+      value={Math.min(durationSec, Math.floor(elapsedSec))}
+      disabled={isStandby || durationSec <= 0}
+      onChange={(e) => onSeek(Number(e.target.value))}
+      style={{
+        background: `linear-gradient(90deg, #E6C245 ${progressPct}%, #08090D ${progressPct}%)`,
+      }}
+      className="w-full h-[4px] accent-[#E6C245] cursor-pointer"
+    />
+  );
+});
+
+const CrtWmpSeekBar = React.memo<{
+  durationSec: number;
+  isStandby: boolean;
+  onSeek: (sec: number) => void;
+}>(({ durationSec, isStandby, onSeek }) => {
+  const elapsedSec = usePlaybackSecond();
+  return (
+    <input
+      type="range"
+      aria-label="Media Player Seek"
+      min={0}
+      max={Math.max(1, durationSec)}
+      value={Math.min(durationSec, Math.floor(elapsedSec))}
+      disabled={isStandby || durationSec <= 0}
+      onChange={(e) => onSeek(Number(e.target.value))}
+      className="w-full h-[4px] accent-[#808080] cursor-pointer"
+    />
+  );
+});
+
+const CrtWmpStatusTime = React.memo<{
+  isStandby: boolean;
+  isPlaying: boolean;
+  isResolvingVideo: boolean;
+}>(({ isStandby, isPlaying, isResolvingVideo }) => {
+  const elapsedSec = usePlaybackSecond();
+  return (
+    <>
+      {formatWmp64StatusLabel(isStandby, isPlaying, isResolvingVideo)} ·{' '}
+      {formatWinampLcdTime(elapsedSec)}
+    </>
+  );
+});
 
 /* ============================================================================
    16-Color Crisp Pixel-Art Inline SVGs (1998 Windows 98 & WMP 6.4 Iconography)
@@ -158,12 +236,9 @@ interface Dell1998MonitorProps {
   trackIndex: number;
   isPlaying: boolean;
   isStandby: boolean;
-  elapsedSec: number;
   volume: number;
   repeatOne: boolean;
   shuffleEnabled: boolean;
-  spectrumBars: number[];
-  waveformSamples: number[];
   systemTime: Date;
   monitorPoweredOn: boolean;
   monitorPowerTransition?: 'idle' | 'collapsing' | 'expanding';
@@ -173,6 +248,7 @@ interface Dell1998MonitorProps {
   mediaPlayerOpen: boolean;
   wmpVideoId: string;
   isResolvingVideo: boolean;
+  seekEvent?: { timeSec: number; nonce: number };
   compact?: boolean;
   onSkipBoot: () => void;
   onSkipBsod?: () => void;
@@ -193,17 +269,14 @@ interface Dell1998MonitorProps {
   onOpenSpotifyModal: () => void;
 }
 
-export const Dell1998Monitor: React.FC<Dell1998MonitorProps> = ({
+export const Dell1998Monitor: React.FC<Dell1998MonitorProps> = React.memo(({
   track,
   trackIndex,
   isPlaying,
   isStandby,
-  elapsedSec,
   volume,
   repeatOne,
   shuffleEnabled,
-  spectrumBars,
-  waveformSamples,
   systemTime,
   monitorPoweredOn,
   monitorPowerTransition = 'idle',
@@ -213,6 +286,7 @@ export const Dell1998Monitor: React.FC<Dell1998MonitorProps> = ({
   mediaPlayerOpen,
   wmpVideoId,
   isResolvingVideo,
+  seekEvent,
   compact = false,
   onSkipBoot,
   onSkipBsod,
@@ -254,13 +328,10 @@ export const Dell1998Monitor: React.FC<Dell1998MonitorProps> = ({
   const [iframeUnavailable, setIframeUnavailable] = useState(false);
   const [isWmpFullscreen, setIsWmpFullscreen] = useState(false);
   const [fsOverlayControlsVisible, setFsOverlayControlsVisible] = useState(true);
-  const ytIframeRef = useRef<HTMLIFrameElement | null>(null);
-  const fsIframeRef = useRef<HTMLIFrameElement | null>(null);
   const fsOverlayRef = useRef<HTMLDivElement | null>(null);
   const fsHideTimerRef = useRef<number | null>(null);
   const lastWmpTapMsRef = useRef<number>(0);
   const lastFsTapMsRef = useRef<number>(0);
-  const fsStartSecRef = useRef<number>(0);
 
   useEffect(() => {
     if (
@@ -288,28 +359,37 @@ export const Dell1998Monitor: React.FC<Dell1998MonitorProps> = ({
   ]);
 
   const marqueeText = buildWinampMarqueeText(track, trackIndex);
-  const progressPct =
-    track.durationSec > 0
-      ? Math.max(0, Math.min(100, (elapsedSec / track.durationSec) * 100))
-      : 0;
-  const windowOrigin = typeof window !== 'undefined' ? window.location.origin : '';
-  const windowHref = typeof window !== 'undefined' ? window.location.href : '';
 
-  const buildWmpEmbedUrl = useCallback(
-    (unmuted: boolean, startSec: number): string => {
-      const base = buildCleanYouTubeEmbedUrl(
-        wmpVideoId,
-        unmuted ? true : isPlaying,
-        startSec,
-        windowOrigin,
-        !unmuted
-      );
-      if (!base) return '';
-      const sep = base.includes('?') ? '&' : '?';
-      return windowHref ? `${base}${sep}widget_referrer=${encodeURIComponent(windowHref)}` : base;
-    },
-    [wmpVideoId, isPlaying, windowOrigin, windowHref]
+  const wmpCandidateQueue = React.useMemo(
+    () => buildYouTubeCandidateQueue(wmpVideoId),
+    [wmpVideoId]
   );
+
+  const isWmpPortalVisible = Boolean(
+    !isStandby &&
+      wmpVideoId &&
+      !iframeUnavailable &&
+      monitorPoweredOn &&
+      pcPowerPhase === 'on' &&
+      bsodPhase === 'none' &&
+      ((mediaPlayerOpen && !mediaPlayerMinimized) || isWmpFullscreen)
+  );
+
+  const wmpVideoSlotRef = useYouTubeVideoSlot({
+    enabled: wmpCandidateQueue.length > 0 && (mediaPlayerOpen || isWmpFullscreen),
+    candidateQueue: wmpCandidateQueue,
+    isVisible: isWmpPortalVisible,
+    isPlaying: isWmpFullscreen ? true : isPlaying,
+    muted: !isWmpFullscreen,
+    volumePct: isWmpFullscreen ? 100 : 0,
+    isFullscreen: isWmpFullscreen,
+    scale: isWmpFullscreen ? 1 : 1.18,
+    zIndex: 12,
+    seekEvent,
+    trackTitle: track.title,
+    onAllCandidatesFailed: () => setIframeUnavailable(true),
+    onPlaybackReadyOrPlaying: () => setIframeUnavailable(false),
+  });
 
   const resetFsControlsTimer = useCallback(() => {
     setFsOverlayControlsVisible(true);
@@ -325,7 +405,6 @@ export const Dell1998Monitor: React.FC<Dell1998MonitorProps> = ({
     if (isStandby || !wmpVideoId || iframeUnavailable || !monitorPoweredOn || pcPowerPhase !== 'on') {
       return;
     }
-    fsStartSecRef.current = Math.max(0, Math.floor(elapsedSec));
     setIsWmpFullscreen(true);
     setFsOverlayControlsVisible(true);
     onTvFullscreenChange?.(true);
@@ -345,7 +424,6 @@ export const Dell1998Monitor: React.FC<Dell1998MonitorProps> = ({
     iframeUnavailable,
     monitorPoweredOn,
     pcPowerPhase,
-    elapsedSec,
     onTvFullscreenChange,
     resetFsControlsTimer,
   ]);
@@ -354,21 +432,6 @@ export const Dell1998Monitor: React.FC<Dell1998MonitorProps> = ({
     if (fsHideTimerRef.current !== null) {
       window.clearTimeout(fsHideTimerRef.current);
       fsHideTimerRef.current = null;
-    }
-    try {
-      const fsWin = fsIframeRef.current?.contentWindow;
-      if (fsWin) {
-        fsWin.postMessage(JSON.stringify({ event: 'command', func: 'mute', args: '' }), '*');
-        fsWin.postMessage(JSON.stringify({ event: 'command', func: 'setVolume', args: [0] }), '*');
-        fsWin.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo', args: '' }), '*');
-      }
-      const inlineWin = ytIframeRef.current?.contentWindow;
-      if (inlineWin) {
-        inlineWin.postMessage(JSON.stringify({ event: 'command', func: 'mute', args: '' }), '*');
-        inlineWin.postMessage(JSON.stringify({ event: 'command', func: 'setVolume', args: [0] }), '*');
-      }
-    } catch {
-      // ignore iframe postMessage errors
     }
 
     if (typeof document !== 'undefined' && document.fullscreenElement) {
@@ -420,70 +483,6 @@ export const Dell1998Monitor: React.FC<Dell1998MonitorProps> = ({
       }
     };
   }, []);
-
-  // Keep embedded YouTube player playback synced when Media Player is visible
-  useEffect(() => {
-    if (!mediaPlayerOpen || mediaPlayerMinimized || !wmpVideoId || iframeUnavailable) return;
-    const win = ytIframeRef.current?.contentWindow;
-    if (!win) return;
-    try {
-      win.postMessage(
-        JSON.stringify({
-          event: 'command',
-          func: isPlaying ? 'playVideo' : 'pauseVideo',
-          args: '',
-        }),
-        '*'
-      );
-    } catch {
-      // Ignore initial iframe load timing
-    }
-  }, [isPlaying, mediaPlayerOpen, mediaPlayerMinimized, wmpVideoId, iframeUnavailable]);
-
-  // Detect unavailable YouTube embeds gracefully
-  useEffect(() => {
-    if (!mediaPlayerOpen) return;
-    const handleMessage = (event: MessageEvent) => {
-      if (
-        typeof event.origin === 'string' &&
-        !event.origin.includes('youtube.com') &&
-        !event.origin.includes('youtube-nocookie.com')
-      ) {
-        return;
-      }
-      if (
-        ytIframeRef.current?.contentWindow &&
-        event.source &&
-        event.source !== ytIframeRef.current.contentWindow &&
-        event.source !== fsIframeRef.current?.contentWindow
-      ) {
-        return;
-      }
-      let payload: { event?: string; info?: unknown } | null = null;
-      if (typeof event.data === 'string') {
-        try {
-          payload = JSON.parse(event.data);
-        } catch {
-          return;
-        }
-      } else if (event.data && typeof event.data === 'object') {
-        payload = event.data as { event?: string; info?: unknown };
-      }
-      if (!payload) return;
-      const infoObj =
-        payload.info && typeof payload.info === 'object'
-          ? (payload.info as { videoData?: { isPlayable?: boolean } })
-          : null;
-      if (
-        payload.event === 'onError' ||
-        (payload.event === 'initialDelivery' && infoObj?.videoData?.isPlayable === false)
-      ) {
-        setIframeUnavailable(true);
-      }
-    };
-    window.addEventListener('message', handleMessage);
-    return () => window.removeEventListener('message', handleMessage);
-  }, [mediaPlayerOpen]);
 
   const triggerOsdToast = (msg: string) => {
     setOsdBanner(msg);
@@ -907,16 +906,10 @@ export const Dell1998Monitor: React.FC<Dell1998MonitorProps> = ({
                               <span className="font-mono text-[clamp(6px,2.5cqh,8px)] text-[#00FF00] leading-none">
                                 {isPlaying ? '▶' : isStandby ? '■' : '❚❚'}
                               </span>
-                              <span
-                                data-testid="winamp-lcd-timer"
-                                className="font-mono text-[clamp(9.5px,4.5cqh,13px)] font-bold leading-none text-[#00FF00] tabular-nums tracking-wider"
-                              >
-                                {formatWinampLcdTime(
-                                  elapsedSec,
-                                  remainingTimeMode,
-                                  track.durationSec
-                                )}
-                              </span>
+                              <CrtWinampTimerReadout
+                                remainingTimeMode={remainingTimeMode}
+                                durationSec={track.durationSec}
+                              />
                             </button>
 
                             <button
@@ -930,41 +923,14 @@ export const Dell1998Monitor: React.FC<Dell1998MonitorProps> = ({
                               title="Click to toggle Spectrum / Oscilloscope"
                               className="w-[21cqw] max-w-[82px] h-[7.5cqh] min-h-[15px] max-h-[22px] bg-[#000000] border border-[#0D0F14] px-[2px] py-[2px] flex items-end justify-between gap-[1px] cursor-pointer overflow-hidden"
                             >
-                              {analyzerMode === 'spectrum' ? (
-                                spectrumBars.slice(0, 19).map((val, idx) => {
-                                  const barPct = Math.max(8, Math.round(val * 100));
-                                  return (
-                                    <span key={idx} className="relative flex-1 h-full flex items-end">
-                                      <span
-                                        style={{
-                                          height: `${barPct}%`,
-                                          background:
-                                            'linear-gradient(to top, #00FF00 0%, #FFFF00 55%, #FF8000 80%, #FF0000 100%)',
-                                        }}
-                                        className="w-full block relative"
-                                      >
-                                        <span className="absolute -top-[1px] left-0 right-0 h-[1px] bg-white/90" />
-                                      </span>
-                                    </span>
-                                  );
-                                })
-                              ) : (
-                                <svg viewBox="0 0 76 18" className="w-full h-full">
-                                  <polyline
-                                    fill="none"
-                                    stroke="#00FF00"
-                                    strokeWidth="1.2"
-                                    points={waveformSamples
-                                      .slice(0, 38)
-                                      .map((s, i) => {
-                                        const x = (i / 37) * 76;
-                                        const y = 9 - s * 7.5;
-                                        return `${x.toFixed(1)},${y.toFixed(1)}`;
-                                      })
-                                      .join(' ')}
-                                  />
-                                </svg>
-                              )}
+                              <WinampAnalyzerCanvas
+                                mode={analyzerMode}
+                                isPlaying={isPlaying}
+                                isStandby={isStandby}
+                                width={80}
+                                height={20}
+                                barCount={19}
+                              />
                             </button>
                           </div>
 
@@ -1024,18 +990,10 @@ export const Dell1998Monitor: React.FC<Dell1998MonitorProps> = ({
 
                         {/* Seek Bar */}
                         <div className="mb-[1.4cqh] flex items-center">
-                          <input
-                            type="range"
-                            aria-label="Winamp Track Seek"
-                            min={0}
-                            max={Math.max(1, track.durationSec)}
-                            value={Math.min(track.durationSec, Math.floor(elapsedSec))}
-                            disabled={isStandby || track.durationSec <= 0}
-                            onChange={(e) => onSeek(Number(e.target.value))}
-                            style={{
-                              background: `linear-gradient(90deg, #E6C245 ${progressPct}%, #08090D ${progressPct}%)`,
-                            }}
-                            className="w-full h-[4px] accent-[#E6C245] cursor-pointer"
+                          <CrtWinampSeekBar
+                            durationSec={track.durationSec}
+                            isStandby={isStandby}
+                            onSeek={onSeek}
                           />
                         </div>
 
@@ -1248,16 +1206,12 @@ export const Dell1998Monitor: React.FC<Dell1998MonitorProps> = ({
                           title="Double-click video for full-screen playback"
                           className="relative flex-1 min-h-0 bg-[#000000] overflow-hidden cursor-pointer flex items-center justify-center"
                         >
-                          {!isStandby && wmpVideoId && !iframeUnavailable ? (
+                          {!isStandby && wmpVideoId && !iframeUnavailable && !isWmpFullscreen ? (
                             <>
-                              <iframe
-                                key={`${track.id}-${wmpVideoId}`}
-                                ref={ytIframeRef}
-                                title={`Windows Media Player - ${track.title}`}
-                                src={buildWmpEmbedUrl(false, Math.floor(elapsedSec))}
-                                referrerPolicy="strict-origin-when-cross-origin"
-                                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                                className="w-full h-full border-0 pointer-events-none scale-[1.18] object-cover"
+                              <div
+                                ref={wmpVideoSlotRef}
+                                id="wmp-video-portal-slot"
+                                className="w-full h-full pointer-events-none scale-[1.18]"
                               />
                               {/* Click Shield preventing YouTube hover overlays from intercepting double-click */}
                               <div className="absolute inset-0 z-10" aria-hidden="true" />
@@ -1290,15 +1244,10 @@ export const Dell1998Monitor: React.FC<Dell1998MonitorProps> = ({
                         {/* Authentic WMP 6.4 Seek Bar & Transport Footer */}
                         <div className="pt-[2px] flex flex-col gap-[2px] shrink-0">
                           <div className="flex items-center gap-1 px-0.5">
-                            <input
-                              type="range"
-                              aria-label="Media Player Seek"
-                              min={0}
-                              max={Math.max(1, track.durationSec)}
-                              value={Math.min(track.durationSec, Math.floor(elapsedSec))}
-                              disabled={isStandby || track.durationSec <= 0}
-                              onChange={(e) => onSeek(Number(e.target.value))}
-                              className="w-full h-[4px] accent-[#808080] cursor-pointer"
+                            <CrtWmpSeekBar
+                              durationSec={track.durationSec}
+                              isStandby={isStandby}
+                              onSeek={onSeek}
                             />
                           </div>
 
@@ -1360,8 +1309,11 @@ export const Dell1998Monitor: React.FC<Dell1998MonitorProps> = ({
 
                             {/* Sunken Black Status Readout */}
                             <div className="bg-[#000000] border border-[#808080] px-1.5 py-[1px] font-mono text-[clamp(6px,2.5cqh,8.5px)] text-[#00FF00] truncate flex-1 text-right tabular-nums">
-                              {formatWmp64StatusLabel(isStandby, isPlaying, isResolvingVideo)} ·{' '}
-                              {formatWinampLcdTime(elapsedSec)}
+                              <CrtWmpStatusTime
+                                isStandby={isStandby}
+                                isPlaying={isPlaying}
+                                isResolvingVideo={isResolvingVideo}
+                              />
                             </div>
                           </div>
                         </div>
@@ -1780,117 +1732,108 @@ export const Dell1998Monitor: React.FC<Dell1998MonitorProps> = ({
 
       {/* Footless CRT Housing Sits Directly Flush on Oak Desk */}
 
-      {/* PART 5: True Full-Screen Double-Click YouTube Takeover Portal (Escapes CRT Container Containment) */}
+      {/* PART 5: True Full-Screen Double-Click YouTube Takeover Portal (Uses singleton GlobalYouTubePortal) */}
       {isWmpFullscreen &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div
-            ref={fsOverlayRef}
-            id="wmp-fullscreen-video-overlay"
-            data-testid="wmp-fullscreen-video-overlay"
-            onMouseMove={resetFsControlsTimer}
-            onTouchStart={resetFsControlsTimer}
-            onDoubleClick={(e) => {
-              e.stopPropagation();
-              exitWmpFullscreen();
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-              const now = Date.now();
-              if (now - lastFsTapMsRef.current <= 300) {
-                lastFsTapMsRef.current = 0;
-                exitWmpFullscreen();
-                return;
-              }
-              lastFsTapMsRef.current = now;
-              resetFsControlsTimer();
-            }}
-            style={{
-              position: 'fixed',
-              inset: 0,
-              width: '100vw',
-              height: '100dvh',
-              zIndex: 10005,
-              backgroundColor: '#000000',
-            }}
-            className="flex items-center justify-center overflow-hidden select-none"
-          >
-            <iframe
-              key={`fs-${track.id}-${wmpVideoId}`}
-              ref={fsIframeRef}
-              title={`Full-Screen Video - ${track.title}`}
-              src={buildWmpEmbedUrl(true, fsStartSecRef.current)}
-              referrerPolicy="strict-origin-when-cross-origin"
-              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-              allowFullScreen
-              onLoad={() => {
-                try {
-                  const win = fsIframeRef.current?.contentWindow;
-                  if (win) {
-                    win.postMessage(JSON.stringify({ event: 'command', func: 'unMute', args: '' }), '*');
-                    win.postMessage(JSON.stringify({ event: 'command', func: 'setVolume', args: [100] }), '*');
-                    win.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: '' }), '*');
-                  }
-                } catch {
-                  // ignore cross-origin load timing
-                }
+          <>
+            <div
+              ref={fsOverlayRef}
+              id="wmp-fullscreen-video-overlay"
+              data-testid="wmp-fullscreen-video-overlay"
+              style={{
+                position: 'fixed',
+                inset: 0,
+                width: '100vw',
+                height: '100dvh',
+                zIndex: 10002,
+                backgroundColor: '#000000',
               }}
-              className="w-full h-full border-0 pointer-events-none"
-            />
-            {/* Transparent Double-Click/Double-Tap Exit Shield */}
-            <div className="absolute inset-0 z-10 cursor-pointer" aria-hidden="true" />
+              className="flex items-center justify-center overflow-hidden select-none pointer-events-none"
+            >
+              <div
+                ref={wmpVideoSlotRef}
+                className="w-full h-full pointer-events-none"
+              />
+            </div>
 
-            {/* Auto-Hiding Top-Right Exit Button */}
-            <button
-              id="wmp-fullscreen-exit-btn"
-              data-testid="wmp-fullscreen-exit-btn"
-              type="button"
-              aria-label="Exit Full-Screen Video"
-              onClick={(e) => {
+            <div
+              onMouseMove={resetFsControlsTimer}
+              onTouchStart={resetFsControlsTimer}
+              onDoubleClick={(e) => {
                 e.stopPropagation();
                 exitWmpFullscreen();
               }}
-              style={{
-                top: 'calc(env(safe-area-inset-top, 0px) + 16px)',
-                right: '16px',
-                opacity: fsOverlayControlsVisible ? 1 : 0,
-                pointerEvents: fsOverlayControlsVisible ? 'auto' : 'none',
+              onClick={(e) => {
+                e.stopPropagation();
+                const now = Date.now();
+                if (now - lastFsTapMsRef.current <= 300) {
+                  lastFsTapMsRef.current = 0;
+                  exitWmpFullscreen();
+                  return;
+                }
+                lastFsTapMsRef.current = now;
+                resetFsControlsTimer();
               }}
-              className="fixed z-20 w-10 h-10 rounded-full bg-black/70 border border-white/25 text-white flex items-center justify-center transition-opacity duration-300 cursor-pointer hover:bg-black/90"
+              style={{
+                position: 'fixed',
+                inset: 0,
+                zIndex: 10006,
+              }}
+              className="select-none cursor-pointer"
             >
-              <X className="w-5 h-5" strokeWidth={2} />
-            </button>
+              {/* Auto-Hiding Top-Right Exit Button */}
+              <button
+                id="wmp-fullscreen-exit-btn"
+                data-testid="wmp-fullscreen-exit-btn"
+                type="button"
+                aria-label="Exit Full-Screen Video"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  exitWmpFullscreen();
+                }}
+                style={{
+                  top: 'calc(env(safe-area-inset-top, 0px) + 16px)',
+                  right: '16px',
+                  opacity: fsOverlayControlsVisible ? 1 : 0,
+                  pointerEvents: fsOverlayControlsVisible ? 'auto' : 'none',
+                }}
+                className="fixed z-20 w-10 h-10 rounded-full bg-black/70 border border-white/25 text-white flex items-center justify-center transition-opacity duration-300 cursor-pointer hover:bg-black/90"
+              >
+                <X className="w-5 h-5" strokeWidth={2} />
+              </button>
 
-            {/* Subtle Auto-Hiding Bottom Hint */}
-            <div
-              style={{
-                bottom: 'calc(env(safe-area-inset-bottom, 0px) + 20px)',
-                opacity: fsOverlayControlsVisible ? 0.85 : 0,
-              }}
-              className="fixed left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-black/70 border border-white/15 font-sans text-[11px] font-medium text-white/90 pointer-events-none transition-opacity duration-300 whitespace-nowrap"
-            >
-              Double-click or press Esc to return
+              {/* Subtle Auto-Hiding Bottom Hint */}
+              <div
+                style={{
+                  bottom: 'calc(env(safe-area-inset-bottom, 0px) + 20px)',
+                  opacity: fsOverlayControlsVisible ? 0.85 : 0,
+                }}
+                className="fixed left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-black/70 border border-white/15 font-sans text-[11px] font-medium text-white/90 pointer-events-none transition-opacity duration-300 whitespace-nowrap"
+              >
+                Double-click or press Esc to return
+              </div>
             </div>
-          </div>,
+          </>,
           document.body
         )}
     </div>
   );
-};
+});
 
 interface Dell1998CpuTowerProps {
   isPlaying: boolean;
   floppyLedActive: boolean;
   hddBootFlicker?: boolean;
   pcPoweredOn?: boolean;
-  monitorPoweredOn: boolean;
+  monitorPoweredOn?: boolean;
   compact?: boolean;
   onTogglePower: () => void;
   onEjectCd: () => void;
   onPressFloppyEject: () => void;
 }
 
-export const Dell1998CpuTower: React.FC<Dell1998CpuTowerProps> = ({
+export const Dell1998CpuTower: React.FC<Dell1998CpuTowerProps> = React.memo(({
   isPlaying,
   floppyLedActive,
   hddBootFlicker = false,
@@ -2038,9 +1981,11 @@ export const Dell1998CpuTower: React.FC<Dell1998CpuTowerProps> = ({
               <span
                 data-testid="cpu-hdd-led"
                 className={`w-[4.5px] h-[4.5px] rounded-full ${
-                  pcPoweredOn && (isPlaying || floppyLedActive || hddBootFlicker)
-                    ? 'bg-[#FF8C00] shadow-[0_0_5px_#FF8C00]'
-                    : 'bg-[#463626]'
+                  pcPoweredOn && hddBootFlicker
+                    ? 'pcw-hdd-led-flicker bg-[#FF8C00]'
+                    : pcPoweredOn && (isPlaying || floppyLedActive)
+                      ? 'bg-[#FF8C00] shadow-[0_0_5px_#FF8C00]'
+                      : 'bg-[#463626]'
                 }`}
               />
               <span className="font-mono text-[5.5px] text-[#5A564C]">HDD</span>
@@ -2083,4 +2028,4 @@ export const Dell1998CpuTower: React.FC<Dell1998CpuTowerProps> = ({
       {/* Footless CPU Tower Chassis Sits Directly Flush on Oak Desk */}
     </aside>
   );
-};
+});

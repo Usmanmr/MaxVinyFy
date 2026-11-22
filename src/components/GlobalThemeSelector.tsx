@@ -3,10 +3,12 @@ import {
   Image as ImageIcon,
   EyeOff,
   Smartphone,
+  BatteryCharging,
   X,
 } from 'lucide-react';
 import { triggerButtonHaptic, type DominantThemePalette } from '../utils/playerLogic';
 import { DEFAULT_THEME_ID, type ThemeDefinition } from '../themes/themeRegistry';
+import { batterySaverStore, useBatterySaver } from '../utils/batterySaver';
 
 /**
  * PART 1.5: The 7 Canonical Drawer Themes (Minimalist Icon + Concise Theme Name only)
@@ -870,6 +872,7 @@ export const GlobalThemeSelector = React.memo<GlobalThemeSelectorProps>(
       }
     });
 
+    const batterySaver = useBatterySaver();
     const skin = useMemo(() => resolveThemeAdaptiveDrawerSkin(activeThemeId), [activeThemeId]);
 
     const middleScrollRef = useRef<HTMLDivElement | null>(null);
@@ -1176,8 +1179,8 @@ export const GlobalThemeSelector = React.memo<GlobalThemeSelectorProps>(
             onClick={closeDrawer}
             style={{
               backgroundColor: 'rgba(0, 0, 0, 0.35)',
-              backdropFilter: 'blur(4px)',
-              WebkitBackdropFilter: 'blur(4px)',
+              backdropFilter: batterySaver.enabled ? undefined : 'blur(4px)',
+              WebkitBackdropFilter: batterySaver.enabled ? undefined : 'blur(4px)',
               zIndex: 9997,
             }}
             className="fixed inset-0 transition-opacity duration-200"
@@ -1249,7 +1252,8 @@ export const GlobalThemeSelector = React.memo<GlobalThemeSelectorProps>(
             borderLeft: skin.drawerBorderLeft,
             boxShadow: isOpen ? skin.drawerBoxShadow : 'none',
             color: skin.drawerTextHex,
-            backdropFilter: activeThemeId === 'aurora-deck' ? 'blur(16px)' : undefined,
+            backdropFilter:
+              activeThemeId === 'aurora-deck' && !batterySaver.enabled ? 'blur(16px)' : undefined,
             transform: isOpen ? 'translateX(0%)' : 'translateX(100%)',
             transition: prefersReducedMotion
               ? 'none'
@@ -1405,106 +1409,140 @@ export const GlobalThemeSelector = React.memo<GlobalThemeSelectorProps>(
           </div>
 
           {/* ZONE 3 — Bottom Pinned Utility Controls (flex-shrink: 0; always locked at bottom) */}
-          {(onToggleHideBoxArt ||
-            (onToggleDeviceOnlyMode &&
-              (activeThemeId === 'squircle-pmp' || activeThemeId === 'click-wheel'))) && (
-            <div
-              id="global-theme-drawer-footer"
-              style={{
-                borderTop: skin.footerBorderTop,
-                padding: '12px 16px calc(env(safe-area-inset-bottom, 0px) + 16px)',
-              }}
-              className="w-full flex flex-col gap-2 shrink-0"
-            >
-              {onToggleDeviceOnlyMode &&
-                (activeThemeId === 'squircle-pmp' || activeThemeId === 'click-wheel') && (
-                  <button
-                    id="toggle-device-only-btn"
-                    data-testid="toggle-device-only-btn"
-                    type="button"
-                    aria-pressed={isDeviceOnlyMode}
-                    aria-label={
-                      isDeviceOnlyMode
-                        ? 'Exit Device Only Mode'
-                        : 'Enable Device Only Mode'
-                    }
-                    title="Hide all workspace surroundings to showcase only the handheld player"
-                    onClick={() => {
-                      triggerButtonHaptic(false);
-                      onToggleDeviceOnlyMode();
-                    }}
-                    style={{
-                      background: isDeviceOnlyMode
-                        ? skin.activeRowBackground
-                        : skin.inactiveRowBackground,
-                      borderColor: isDeviceOnlyMode
-                        ? skin.activeRowBorder
-                        : skin.inactiveRowBorder,
-                      color: isDeviceOnlyMode ? skin.activeRowTextHex : skin.drawerTextHex,
-                    }}
-                    className="w-full h-[40px] px-3 rounded-[8px] border flex items-center justify-between gap-2 cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <Smartphone className="w-4 h-4 shrink-0" />
-                      <span className="font-sans text-[12px] font-bold truncate">
-                        Device Only Mode
-                      </span>
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="font-mono text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-black/20"
-                    >
-                      {isDeviceOnlyMode ? 'ON' : 'OFF'}
-                    </span>
-                  </button>
-                )}
-
-              {onToggleHideBoxArt && (
+          <div
+            id="global-theme-drawer-footer"
+            style={{
+              borderTop: skin.footerBorderTop,
+              padding: '12px 16px calc(env(safe-area-inset-bottom, 0px) + 16px)',
+            }}
+            className="w-full flex flex-col gap-2 shrink-0"
+          >
+            {onToggleDeviceOnlyMode &&
+              (activeThemeId === 'squircle-pmp' || activeThemeId === 'click-wheel') && (
                 <button
-                  id="toggle-box-art-btn"
+                  id="toggle-device-only-btn"
+                  data-testid="toggle-device-only-btn"
                   type="button"
-                  aria-pressed={!hideBoxArt}
+                  aria-pressed={isDeviceOnlyMode}
                   aria-label={
-                    hideBoxArt ? 'Show Album Art and Case' : 'Hide Album Art and Case'
+                    isDeviceOnlyMode
+                      ? 'Exit Device Only Mode'
+                      : 'Enable Device Only Mode'
                   }
-                  title={
-                    hideBoxArt ? 'Show Album Art / Case' : 'Hide Album Art / Case'
-                  }
+                  title="Hide all workspace surroundings to showcase only the handheld player"
                   onClick={() => {
                     triggerButtonHaptic(false);
-                    onToggleHideBoxArt();
+                    onToggleDeviceOnlyMode();
                   }}
                   style={{
-                    background: !hideBoxArt
+                    background: isDeviceOnlyMode
                       ? skin.activeRowBackground
                       : skin.inactiveRowBackground,
-                    borderColor: !hideBoxArt
+                    borderColor: isDeviceOnlyMode
                       ? skin.activeRowBorder
                       : skin.inactiveRowBorder,
-                    color: !hideBoxArt ? skin.activeRowTextHex : skin.drawerTextHex,
+                    color: isDeviceOnlyMode ? skin.activeRowTextHex : skin.drawerTextHex,
                   }}
                   className="w-full h-[40px] px-3 rounded-[8px] border flex items-center justify-between gap-2 cursor-pointer"
                 >
                   <span className="flex items-center gap-2 min-w-0">
-                    {hideBoxArt ? (
-                      <EyeOff className="w-4 h-4 shrink-0" />
-                    ) : (
-                      <ImageIcon className="w-4 h-4 shrink-0" />
-                    )}
+                    <Smartphone className="w-4 h-4 shrink-0" />
                     <span className="font-sans text-[12px] font-bold truncate">
-                      {hideBoxArt ? 'Show Album Art / Case' : 'Hide Album Art / Case'}
+                      Device Only Mode
                     </span>
                   </span>
                   <span
                     aria-hidden="true"
                     className="font-mono text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-black/20"
                   >
-                    {hideBoxArt ? 'OFF' : 'ON'}
+                    {isDeviceOnlyMode ? 'ON' : 'OFF'}
                   </span>
                 </button>
               )}
-            </div>
-          )}
+
+            {onToggleHideBoxArt && (
+              <button
+                id="toggle-box-art-btn"
+                type="button"
+                aria-pressed={!hideBoxArt}
+                aria-label={
+                  hideBoxArt ? 'Show Album Art and Case' : 'Hide Album Art and Case'
+                }
+                title={
+                  hideBoxArt ? 'Show Album Art / Case' : 'Hide Album Art / Case'
+                }
+                onClick={() => {
+                  triggerButtonHaptic(false);
+                  onToggleHideBoxArt();
+                }}
+                style={{
+                  background: !hideBoxArt
+                    ? skin.activeRowBackground
+                    : skin.inactiveRowBackground,
+                  borderColor: !hideBoxArt
+                    ? skin.activeRowBorder
+                    : skin.inactiveRowBorder,
+                  color: !hideBoxArt ? skin.activeRowTextHex : skin.drawerTextHex,
+                }}
+                className="w-full h-[40px] px-3 rounded-[8px] border flex items-center justify-between gap-2 cursor-pointer"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  {hideBoxArt ? (
+                    <EyeOff className="w-4 h-4 shrink-0" />
+                  ) : (
+                    <ImageIcon className="w-4 h-4 shrink-0" />
+                  )}
+                  <span className="font-sans text-[12px] font-bold truncate">
+                    {hideBoxArt ? 'Show Album Art / Case' : 'Hide Album Art / Case'}
+                  </span>
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="font-mono text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-black/20"
+                >
+                  {hideBoxArt ? 'OFF' : 'ON'}
+                </span>
+              </button>
+            )}
+
+            <button
+              id="toggle-battery-saver-btn"
+              data-testid="toggle-battery-saver-btn"
+              type="button"
+              aria-pressed={batterySaver.enabled}
+              aria-label={
+                batterySaver.enabled ? 'Disable Battery Saver' : 'Enable Battery Saver'
+              }
+              title="Cap meters to 15fps, disable heavy blur/particles, and reduce video resolution"
+              onClick={() => {
+                triggerButtonHaptic(false);
+                batterySaverStore.toggle();
+              }}
+              style={{
+                background: batterySaver.enabled
+                  ? skin.activeRowBackground
+                  : skin.inactiveRowBackground,
+                borderColor: batterySaver.enabled
+                  ? skin.activeRowBorder
+                  : skin.inactiveRowBorder,
+                color: batterySaver.enabled ? skin.activeRowTextHex : skin.drawerTextHex,
+              }}
+              className="w-full h-[40px] px-3 rounded-[8px] border flex items-center justify-between gap-2 cursor-pointer"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <BatteryCharging className="w-4 h-4 shrink-0" />
+                <span className="font-sans text-[12px] font-bold truncate">
+                  Battery Saver
+                </span>
+              </span>
+              <span
+                aria-hidden="true"
+                className="font-mono text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-black/20"
+              >
+                {batterySaver.enabled ? 'ON' : 'OFF'}
+              </span>
+            </button>
+          </div>
         </aside>
       </>
     );

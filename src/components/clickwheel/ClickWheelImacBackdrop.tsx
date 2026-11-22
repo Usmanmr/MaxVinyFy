@@ -1,13 +1,10 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import andromedaWallpaper from '../../assets/images/osx_lion_andromeda_1794925891597.jpg';
+import andromedaWallpaper from '../../assets/images/osx_lion_andromeda_1794925891597.webp';
 import {
   buildMutedImacYoutubeEmbedUrl,
 } from '../../utils/clickWheelLogic';
-import {
-  buildYouTubeCandidateQueue,
-  loadYouTubeIframeApi,
-  type YTPlayerInstance,
-} from '../../utils/youtubePlayer';
+import { buildYouTubeCandidateQueue } from '../../utils/youtubePlayer';
+import { useYouTubeVideoSlot } from '../GlobalYouTubePortal';
 
 import type { TrackItem } from '../../utils/playerLogic';
 import { formatDuration } from '../../utils/playerLogic';
@@ -197,264 +194,35 @@ const ImacResilientYouTubePlayer: React.FC<{
   trackArtworkUrl?: string;
   onExit: () => void;
 }> = ({ candidateQueue, isPlaying, trackTitle, trackArtist, trackArtworkUrl, onExit }) => {
-  const hostRef = useRef<HTMLDivElement | null>(null);
-  const playerRef = useRef<YTPlayerInstance | null>(null);
-  const isPlayerReadyRef = useRef(false);
-  const pendingVideoIdRef = useRef<string | null>(null);
-  const loadedVideoIdRef = useRef<string | null>(null);
-  const stallTimerRef = useRef<number | null>(null);
-  const debounceTimerRef = useRef<number | null>(null);
-  const isPlayingRef = useRef(isPlaying);
-  isPlayingRef.current = isPlaying;
-
-  const [candidateIdx, setCandidateIdx] = useState(0);
   const [isMaskingSwitch, setIsMaskingSwitch] = useState(true);
   const [allFailed, setAllFailed] = useState(false);
 
   const queueKey = candidateQueue.join(',');
-  const activeVideoId = candidateQueue[candidateIdx] || '';
+  const activeVideoId = candidateQueue[0] || '';
 
-  const clearStallTimer = useCallback(() => {
-    if (stallTimerRef.current !== null) {
-      window.clearTimeout(stallTimerRef.current);
-      stallTimerRef.current = null;
-    }
-  }, []);
-
-  const advanceToNextCandidate = useCallback(() => {
-    clearStallTimer();
-    setIsMaskingSwitch(true);
-    setCandidateIdx((prev) => {
-      const next = prev + 1;
-      if (next >= candidateQueue.length) {
-        setAllFailed(true);
-        return prev;
-      }
-      return next;
-    });
-  }, [candidateQueue.length, clearStallTimer]);
-
-  // Reset candidate queue whenever the track's candidate list changes
   useEffect(() => {
-    setCandidateIdx(0);
     setAllFailed(candidateQueue.length === 0);
-    setIsMaskingSwitch(true);
+    setIsMaskingSwitch(candidateQueue.length > 0);
   }, [queueKey, candidateQueue.length]);
 
-  const startStallWatch = useCallback(() => {
-    clearStallTimer();
-    stallTimerRef.current = window.setTimeout(() => {
-      advanceToNextCandidate();
-    }, 5000);
-  }, [clearStallTimer, advanceToNextCandidate]);
-
-  const enforceStrictSilence = useCallback((player: YTPlayerInstance | null) => {
-    if (!player) return;
-    try {
-      player.mute?.();
-      player.setVolume?.(0);
-    } catch {
-      // ignore cross-origin YT command errors
-    }
-  }, []);
-
-  // Initialize singleton YouTube IFrame API player once while Video Mode is mounted
-  useEffect(() => {
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+  const videoSlotRef = useYouTubeVideoSlot({
+    enabled: candidateQueue.length > 0 && !allFailed,
+    candidateQueue,
+    isVisible: candidateQueue.length > 0 && !allFailed,
+    isPlaying,
+    muted: true,
+    volumePct: 0,
+    scale: 1.03,
+    zIndex: 12,
+    trackTitle,
+    onAllCandidatesFailed: () => {
+      setIsMaskingSwitch(false);
       setAllFailed(true);
-      return;
-    }
-    if (!activeVideoId || allFailed) return;
-
-    let cancelled = false;
-
-    loadYouTubeIframeApi()
-      .then((YT) => {
-        if (cancelled || !hostRef.current) return;
-        if (playerRef.current) return;
-
-        const origin = typeof window !== 'undefined' ? window.location.origin : '';
-        const widgetReferrer = typeof window !== 'undefined' ? window.location.href : '';
-
-        const mountTarget = document.createElement('div');
-        mountTarget.style.width = '100%';
-        mountTarget.style.height = '100%';
-        hostRef.current.innerHTML = '';
-        hostRef.current.appendChild(mountTarget);
-
-        startStallWatch();
-
-        const player = new YT.Player(mountTarget, {
-          width: '100%',
-          height: '100%',
-          videoId: activeVideoId,
-          playerVars: {
-            autoplay: isPlayingRef.current ? 1 : 0,
-            mute: 1,
-            controls: 0,
-            modestbranding: 1,
-            rel: 0,
-            iv_load_policy: 3,
-            playsinline: 1,
-            enablejsapi: 1,
-            origin,
-            widget_referrer: widgetReferrer,
-          },
-          events: {
-            onReady: (ev) => {
-              if (cancelled) return;
-              isPlayerReadyRef.current = true;
-              loadedVideoIdRef.current = activeVideoId;
-              const p = ev.target;
-              enforceStrictSilence(p);
-
-              try {
-                const iframeEl = p.getIframe?.();
-                if (iframeEl) {
-                  iframeEl.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
-                  iframeEl.setAttribute(
-                    'allow',
-                    'autoplay; encrypted-media; picture-in-picture; fullscreen'
-                  );
-                  iframeEl.style.width = '100%';
-                  iframeEl.style.height = '100%';
-                  iframeEl.style.border = '0';
-                  iframeEl.style.pointerEvents = 'none';
-                }
-              } catch {
-                // ignore DOM attribute errors
-              }
-
-              if (pendingVideoIdRef.current && pendingVideoIdRef.current !== activeVideoId) {
-                const queuedId = pendingVideoIdRef.current;
-                pendingVideoIdRef.current = null;
-                loadedVideoIdRef.current = queuedId;
-                p.loadVideoById?.({ videoId: queuedId, startSeconds: 0 });
-                enforceStrictSilence(p);
-                startStallWatch();
-              } else if (isPlayingRef.current) {
-                p.playVideo?.();
-              } else {
-                p.pauseVideo?.();
-                clearStallTimer();
-                setIsMaskingSwitch(false);
-              }
-            },
-            onStateChange: (ev) => {
-              if (cancelled) return;
-              enforceStrictSilence(ev.target);
-              // -1 = UNSTARTED, 1 = PLAYING, 2 = PAUSED, 3 = BUFFERING, 5 = CUED
-              if (ev.data === 1 || ev.data === 2 || ev.data === 5) {
-                clearStallTimer();
-                setIsMaskingSwitch(false);
-              } else if (ev.data === -1) {
-                startStallWatch();
-              }
-            },
-            onError: () => {
-              if (cancelled) return;
-              advanceToNextCandidate();
-            },
-          },
-        });
-
-        playerRef.current = player;
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setAllFailed(true);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-    // Mount YT.Player once per open video session; subsequent IDs use debounced loadVideoById
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allFailed]);
-
-  // Debounced (200ms) track/candidate switch via loadVideoById guarded by isPlayerReadyRef
-  useEffect(() => {
-    if (!activeVideoId || allFailed) return;
-    if (loadedVideoIdRef.current === activeVideoId) return;
-    if (debounceTimerRef.current !== null) {
-      window.clearTimeout(debounceTimerRef.current);
-    }
-
-    debounceTimerRef.current = window.setTimeout(() => {
-      const player = playerRef.current;
-      if (!player) return;
-      if (!isPlayerReadyRef.current) {
-        pendingVideoIdRef.current = activeVideoId;
-        return;
-      }
-      if (loadedVideoIdRef.current === activeVideoId) return;
-      loadedVideoIdRef.current = activeVideoId;
-      setIsMaskingSwitch(true);
-      startStallWatch();
-      try {
-        player.loadVideoById?.({ videoId: activeVideoId, startSeconds: 0 });
-        enforceStrictSilence(player);
-        if (isPlayingRef.current) {
-          player.playVideo?.();
-        } else {
-          player.pauseVideo?.();
-        }
-      } catch {
-        advanceToNextCandidate();
-      }
-    }, 200);
-
-    return () => {
-      if (debounceTimerRef.current !== null) {
-        window.clearTimeout(debounceTimerRef.current);
-        debounceTimerRef.current = null;
-      }
-    };
-  }, [
-    activeVideoId,
-    allFailed,
-    startStallWatch,
-    enforceStrictSilence,
-    advanceToNextCandidate,
-  ]);
-
-  // Keep play/pause and mute state synchronized with iPod transport
-  useEffect(() => {
-    const player = playerRef.current;
-    if (!player || !isPlayerReadyRef.current || allFailed) return;
-    try {
-      enforceStrictSilence(player);
-      if (isPlaying) {
-        player.playVideo?.();
-      } else {
-        player.pauseVideo?.();
-      }
-    } catch {
-      // ignore YT sync errors
-    }
-  }, [isPlaying, allFailed, enforceStrictSilence]);
-
-  // Guaranteed cleanup on unmount / exit
-  useEffect(() => {
-    return () => {
-      clearStallTimer();
-      if (debounceTimerRef.current !== null) {
-        window.clearTimeout(debounceTimerRef.current);
-        debounceTimerRef.current = null;
-      }
-      isPlayerReadyRef.current = false;
-      pendingVideoIdRef.current = null;
-      if (playerRef.current) {
-        try {
-          playerRef.current.destroy?.();
-        } catch {
-          // ignore destroy errors
-        }
-        playerRef.current = null;
-      }
-    };
-  }, [clearStallTimer]);
+    },
+    onPlaybackReadyOrPlaying: () => {
+      setIsMaskingSwitch(false);
+    },
+  });
 
   return (
     <div
@@ -515,7 +283,7 @@ const ImacResilientYouTubePlayer: React.FC<{
       ) : (
         <>
           <div
-            ref={hostRef}
+            ref={videoSlotRef}
             id="cw-imac-youtube-player-host"
             className="w-full h-full pointer-events-none scale-[1.03]"
           />

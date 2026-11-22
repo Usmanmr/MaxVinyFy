@@ -47,6 +47,8 @@ import { retroAudio } from '../utils/retroAudioEngine';
 import { usePlaybackSecond } from '../utils/playbackStore';
 import { SyncedLyricsPanel } from './SyncedLyricsPanel';
 import { useDoubleTapHideArt } from '../hooks/useDoubleTapHideArt';
+import { useThemeAssets } from '../utils/themeStyleManager';
+import cassetteDeckCss from '../themes/cassetteDeck.css?inline';
 import type { TurntableDeckProps } from './TurntableDeck';
 
 /**
@@ -1322,6 +1324,7 @@ export const CassetteDeck = React.memo<TurntableDeckProps>(
     parentPlaylistCoverUrl,
     onResolvedPerTrackArtwork,
   }) => {
+    useThemeAssets('cassette-deck', cassetteDeckCss);
     const isStandby = track.id === 'standby-empty' || track.durationSec <= 0;
     const isMobilePortrait = viewportLayout === 'mobile-portrait';
     const isCompactLandscape = viewportLayout === 'mobile-landscape';

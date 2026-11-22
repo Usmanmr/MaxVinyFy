@@ -12,8 +12,12 @@ import {
   hexToRgbaString,
 } from '../utils/streamlineLogic';
 import { retroAudio } from '../utils/retroAudioEngine';
+import { useBatterySaver } from '../utils/batterySaver';
+import { useThemeAssets } from '../utils/themeStyleManager';
+import { useThemeLifecycleGuard } from '../utils/themeLifecycleGuard';
+import streamlineCss from '../themes/streamline.css?inline';
 import { SyncedLyricsPanel } from './SyncedLyricsPanel';
-import type { TurntableDeckProps } from './TurntableDeck';
+import type { TurntableDeckProps } from '../types/deckProps';
 import { useDoubleTapHideArt } from '../hooks/useDoubleTapHideArt';
 
 export const StreamlineDeck: React.FC<TurntableDeckProps> = ({
@@ -32,6 +36,11 @@ export const StreamlineDeck: React.FC<TurntableDeckProps> = ({
   onSeek,
   onResolvedPerTrackArtwork,
 }) => {
+  useThemeAssets('streamline', streamlineCss);
+  useThemeLifecycleGuard('streamline', '[data-theme-deck="streamline"]');
+  const batterySaver = useBatterySaver();
+  const effectiveLowPower = lowPowerMode || batterySaver.enabled;
+
   const doubleTapHideHandlers = useDoubleTapHideArt({
     enabled: !hideBoxArt,
     onHide: onToggleHideBoxArt,
@@ -41,7 +50,7 @@ export const StreamlineDeck: React.FC<TurntableDeckProps> = ({
     isPlaying,
     isDocumentHidden,
     prefersReducedMotion,
-    lowPowerMode
+    effectiveLowPower
   );
   const playbackRate = (rpm === 45 ? 45 / 33.3333 : 1) * (1 + pitchPercent / 100);
 
@@ -271,7 +280,7 @@ export const StreamlineDeck: React.FC<TurntableDeckProps> = ({
             data-ambient-glow-active={activeLoopsEnabled ? 'true' : 'false'}
             style={{
               background: `radial-gradient(circle at center, ${primaryGlowRgba} 0%, ${secondaryGlowRgba} 45%, transparent 72%)`,
-              filter: 'blur(36px)',
+              filter: effectiveLowPower ? undefined : 'blur(36px)',
             }}
             className="sl-ambient-art-glow pointer-events-none absolute -inset-6 sm:-inset-10 rounded-full z-0"
           />
@@ -295,11 +304,11 @@ export const StreamlineDeck: React.FC<TurntableDeckProps> = ({
               transform: `translate3d(${holderOffset.x}px, ${holderOffset.y}px, 0) rotate(${dragTiltDeg}deg)`,
               transition: isDraggingHolder
                 ? 'none'
-                : prefersReducedMotion || lowPowerMode
+                : prefersReducedMotion || effectiveLowPower
                   ? 'none'
                   : 'transform 340ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 260ms ease',
-              backdropFilter: 'blur(20px)',
-              WebkitBackdropFilter: 'blur(20px)',
+              backdropFilter: effectiveLowPower ? undefined : 'blur(20px)',
+              WebkitBackdropFilter: effectiveLowPower ? undefined : 'blur(20px)',
               touchAction: 'none',
             }}
             className={`relative z-10 p-1.5 sm:p-2 rounded-[22px] border border-white/10 bg-[#161A20]/55 ${
@@ -375,7 +384,9 @@ export const StreamlineDeck: React.FC<TurntableDeckProps> = ({
                     ? 'none'
                     : 'transform 340ms cubic-bezier(0.16, 1, 0.3, 1)',
               }}
-              className="pointer-events-none relative z-0 -mt-1 w-[min(64vw,240px)] md:w-[min(40vh,410px)] h-5 lg:h-9 rounded-b-[20px] overflow-hidden opacity-[0.16] blur-[2px]"
+              className={`pointer-events-none relative z-0 -mt-1 w-[min(64vw,240px)] md:w-[min(40vh,410px)] h-5 lg:h-9 rounded-b-[20px] overflow-hidden opacity-[0.16] ${
+                effectiveLowPower ? '' : 'blur-[2px]'
+              }`}
             >
               <img
                 src={resolvedArtworkUrl}

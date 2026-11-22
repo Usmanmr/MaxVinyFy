@@ -31,55 +31,14 @@ import {
   getDesktop98BitrateAndSampleRate,
 } from '../utils/desktop98Logic';
 import { usePlaybackSecond } from '../utils/playbackStore';
+import { sharedAnimationClock } from '../utils/animationClock';
+import { useBatterySaver } from '../utils/batterySaver';
+import { useThemeAssets } from '../utils/themeStyleManager';
+import { useThemeLifecycleGuard } from '../utils/themeLifecycleGuard';
+import desktop98Css from '../themes/desktop98.css?inline';
 import { SyncedLyricsPanel } from './SyncedLyricsPanel';
 import { useDoubleTapHideArt } from '../hooks/useDoubleTapHideArt';
-
-interface Desktop98DeckProps {
-  track: TrackItem;
-  isPlaying: boolean;
-  isDocumentHidden: boolean;
-  lowPowerMode: boolean;
-  nightMode: boolean;
-  prefersReducedMotion: boolean;
-  rpm: 33 | 45;
-  pitchPercent: number;
-  volume: number;
-  vinylCrackle: boolean;
-  needleDropCrackle: boolean;
-  crossfadeSec: number;
-  repeatOne: boolean;
-  shuffleEnabled: boolean;
-  isFullScreen: boolean;
-  hideBoxArt?: boolean;
-  onToggleHideBoxArt?: () => void;
-  spotifyConnected: boolean;
-  viewportLayout: ViewportLayoutMode;
-  themePalette: DominantThemePalette;
-  onTogglePlay: () => void;
-  onStop: () => void;
-  onPrevious: () => void;
-  onNext: () => void;
-  onSeek: (targetSec: number) => void;
-  onChangeRpm: (rpm: 33 | 45) => void;
-  onChangePitch: (pitch: number) => void;
-  onChangeVolume: (volume: number) => void;
-  onChangeCrossfadeSec: (sec: number) => void;
-  onToggleRepeatOne: () => void;
-  onToggleShuffle: () => void;
-  onToggleVinylCrackle: () => void;
-  onToggleNeedleDropCrackle: () => void;
-  onToggleLowPowerMode: () => void;
-  onToggleNightMode: () => void;
-  onToggleFullScreen: () => void;
-  onOpenSpotifyModal: () => void;
-  onScratch?: (intensity: 'light' | 'classic' | 'backspin') => void;
-  onDragTonearmToTime?: (targetSec: number) => void;
-  onResolvedPerTrackArtwork?: (trackId: string, artworkUrl: string) => void;
-  isTvFullscreen?: boolean;
-  playlistTracks?: TrackItem[];
-  playlistName?: string;
-  onSelectTrack?: (trackId: string) => void;
-}
+import type { TurntableDeckProps } from '../types/deckProps';
 
 const SevenSegmentDigitSvg = React.memo<{
   char: string;
@@ -134,16 +93,20 @@ const SevenSegmentDigitSvg = React.memo<{
 });
 
 const Desktop98ClockReadout = React.memo(() => {
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [clockText, setClockText] = useState<{ timeText: string; dateText: string }>(() =>
+    formatConsoleClockAndDate(new Date())
+  );
 
   useEffect(() => {
-    const interval = window.setInterval(() => {
-      setNowMs(Date.now());
-    }, 10000);
+    const sync = () => {
+      const next = formatConsoleClockAndDate(new Date());
+      setClockText((prev) =>
+        prev.timeText === next.timeText && prev.dateText === next.dateText ? prev : next
+      );
+    };
+    const interval = window.setInterval(sync, 15000);
     return () => window.clearInterval(interval);
   }, []);
-
-  const { timeText, dateText } = useMemo(() => formatConsoleClockAndDate(new Date(nowMs)), [nowMs]);
 
   return (
     <div
@@ -155,14 +118,128 @@ const Desktop98ClockReadout = React.memo(() => {
         id="console-clock-time"
         className="font-['VT323',monospace] text-[13px] text-[#00E36D] tabular-nums leading-none"
       >
-        {timeText}
+        {clockText.timeText}
       </span>
       <span
         id="console-clock-date"
         className="font-['Silkscreen',monospace] text-[7px] text-[#B8FFD9]/80 uppercase tracking-tight leading-none truncate max-w-[78px]"
       >
-        {dateText}
+        {clockText.dateText}
       </span>
+    </div>
+  );
+});
+
+const Desktop98SpectrumCanvas = React.memo<{
+  active: boolean;
+  isLoading: boolean;
+}>(({ active, isLoading }) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const barsRef = useRef<number[]>(
+    Array.from({ length: DESKTOP_98_SPECTRUM_BAR_COUNT }, () => 0.05)
+  );
+  const peaksRef = useRef<number[]>(
+    Array.from({ length: DESKTOP_98_SPECTRUM_BAR_COUNT }, () => 0.05)
+  );
+  const tickRef = useRef<number>(0);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const width = 152;
+    const height = 26;
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const drawBars = (bars: number[], peaks: number[]) => {
+      ctx.fillStyle = '#050805';
+      ctx.fillRect(0, 0, width, height);
+      const count = DESKTOP_98_SPECTRUM_BAR_COUNT;
+      const gap = 1.5;
+      const barW = (width - gap * (count - 1)) / count;
+      for (let i = 0; i < count; i++) {
+        const level = Math.max(0.04, Math.min(1, bars[i] ?? 0.04));
+        const peak = Math.max(0.04, Math.min(1, peaks[i] ?? level));
+        const x = i * (barW + gap);
+        const barH = Math.max(1.5, Math.round(level * (height - 2)));
+        ctx.fillStyle = '#00E36D';
+        ctx.fillRect(x, height - barH, barW, barH);
+
+        const peakY = Math.max(0, height - Math.round(peak * (height - 2)) - 2);
+        ctx.fillStyle = peak > 0.04 ? '#B8FFD9' : 'rgba(184, 255, 217, 0.35)';
+        ctx.fillRect(x, peakY, barW, 2);
+      }
+    };
+
+    const idleState = stepDesktop98SpectrumBars(
+      barsRef.current,
+      peaksRef.current,
+      false,
+      isLoading,
+      tickRef.current
+    );
+    barsRef.current = idleState.bars;
+    peaksRef.current = idleState.peaks;
+    drawBars(idleState.bars, idleState.peaks);
+
+    if (!active || isLoading) {
+      return () => {
+        canvas.width = 0;
+        canvas.height = 0;
+      };
+    }
+
+    const unsubscribe = sharedAnimationClock.subscribe((frame) => {
+      if (frame.isIdleReset) {
+        const reset = stepDesktop98SpectrumBars(
+          barsRef.current,
+          peaksRef.current,
+          false,
+          isLoading,
+          tickRef.current
+        );
+        barsRef.current = reset.bars;
+        peaksRef.current = reset.peaks;
+        drawBars(reset.bars, reset.peaks);
+        return;
+      }
+
+      tickRef.current += frame.isBatterySaver ? 0.36 : 0.22;
+      const next = stepDesktop98SpectrumBars(
+        barsRef.current,
+        peaksRef.current,
+        true,
+        false,
+        tickRef.current
+      );
+      barsRef.current = next.bars;
+      peaksRef.current = next.peaks;
+      drawBars(next.bars, next.peaks);
+    });
+
+    return () => {
+      unsubscribe();
+      canvas.width = 0;
+      canvas.height = 0;
+    };
+  }, [active, isLoading]);
+
+  return (
+    <div
+      id="d98-spectrum-analyzer"
+      aria-label="19-Bar Spectrum Analyzer"
+      data-active={active && !isLoading ? 'true' : 'false'}
+      className="w-full h-[26px] sm:h-[30px] bg-[#050805] border border-[#10161F] px-1 py-0.5 flex items-end overflow-hidden"
+    >
+      <canvas
+        ref={canvasRef}
+        width={152}
+        height={26}
+        aria-hidden="true"
+        className="w-full h-full block"
+      />
     </div>
   );
 });
@@ -253,7 +330,7 @@ const Desktop98LedTimerAndSeek = React.memo<{
   );
 });
 
-export const Desktop98Deck = React.memo<Desktop98DeckProps>(
+export const Desktop98Deck = React.memo<TurntableDeckProps>(
   ({
     track,
     isPlaying,
@@ -282,13 +359,18 @@ export const Desktop98Deck = React.memo<Desktop98DeckProps>(
     onScratch,
     onResolvedPerTrackArtwork,
   }) => {
+    useThemeAssets('desktop-98', desktop98Css);
+    useThemeLifecycleGuard('desktop-98', '#d98-player-stage');
+    const batterySaver = useBatterySaver();
+    const effectiveLowPower = lowPowerMode || batterySaver.enabled;
+
     const doubleTapHideHandlers = useDoubleTapHideArt({
       enabled: !hideBoxArt,
       onHide: onToggleHideBoxArt,
     });
     const isStandby = track.id === 'standby-empty' || track.durationSec <= 0;
     const activeLoopsEnabled =
-      isPlaying && !isStandby && !isDocumentHidden && !prefersReducedMotion && !lowPowerMode;
+      isPlaying && !isStandby && !isDocumentHidden && !prefersReducedMotion && !effectiveLowPower;
 
     // 1. Track-change animation state (< 1.5s: 360ms "LOADING..." flash + 00:00 blink + flat spectrum -> 740ms typing marquee)
     const [trackChangePhase, setTrackChangePhase] = useState<'idle' | 'loading' | 'typing'>('idle');
@@ -345,44 +427,7 @@ export const Desktop98Deck = React.memo<Desktop98DeckProps>(
       return () => window.clearInterval(interval);
     }, [trackChangePhase, fullMarqueeUnit]);
 
-    // 2. 19-Bar Spectrum Analyzer with Falling Peak Caps (animates ONLY while playing, collapses flat when paused or loading)
-    const [spectrumState, setSpectrumState] = useState<{ bars: number[]; peaks: number[] }>(() => ({
-      bars: Array.from({ length: DESKTOP_98_SPECTRUM_BAR_COUNT }, () => 0.05),
-      peaks: Array.from({ length: DESKTOP_98_SPECTRUM_BAR_COUNT }, () => 0.05),
-    }));
-    const spectrumTickRef = useRef<number>(0);
-
-    useEffect(() => {
-      if (!activeLoopsEnabled || trackChangePhase === 'loading') {
-        setSpectrumState((prev) =>
-          stepDesktop98SpectrumBars(
-            prev.bars,
-            prev.peaks,
-            false,
-            trackChangePhase === 'loading',
-            spectrumTickRef.current
-          )
-        );
-        return;
-      }
-
-      const interval = window.setInterval(() => {
-        spectrumTickRef.current += 0.25;
-        setSpectrumState((prev) =>
-          stepDesktop98SpectrumBars(
-            prev.bars,
-            prev.peaks,
-            true,
-            false,
-            spectrumTickRef.current
-          )
-        );
-      }, 65);
-
-      return () => window.clearInterval(interval);
-    }, [activeLoopsEnabled, trackChangePhase]);
-
-    // 3. Decorative 10-band Graphic Equalizer sliders (default flat/center 0 dB)
+    // 2. Decorative 10-band Graphic Equalizer sliders (default flat/center 0 dB)
     const [eqBands, setEqBands] = useState<number[]>(() =>
       DESKTOP_98_EQ_BAND_LABELS.map(() => 0)
     );
@@ -656,42 +701,10 @@ export const Desktop98Deck = React.memo<Desktop98DeckProps>(
                 />
 
                 {/* 19-Bar Spectrum Analyzer with Falling Peak Caps */}
-                <div
-                  id="d98-spectrum-analyzer"
-                  aria-label="19-Bar Spectrum Analyzer"
-                  data-active={activeLoopsEnabled && trackChangePhase !== 'loading' ? 'true' : 'false'}
-                  className="w-full h-[26px] sm:h-[30px] bg-[#050805] border border-[#10161F] px-1 py-0.5 flex items-end justify-between gap-[1.5px] overflow-hidden"
-                >
-                  {spectrumState.bars.map((barLevel, idx) => {
-                    const peakLevel = spectrumState.peaks[idx] ?? barLevel;
-                    return (
-                      <div
-                        key={idx}
-                        data-spectrum-bar={idx}
-                        data-bar-level={barLevel.toFixed(2)}
-                        className="relative flex-1 h-full flex items-end overflow-hidden"
-                      >
-                        {/* Main Green Spectrum Bar (#00E36D) */}
-                        <div
-                          style={{
-                            transform: `scaleY(${Math.max(0.04, barLevel)})`,
-                            transformOrigin: 'bottom',
-                          }}
-                          className="w-full h-full bg-[#00E36D] transition-transform duration-75"
-                        />
-                        {/* Lighter Falling Peak Cap (#B8FFD9) */}
-                        <div
-                          data-peak-cap={idx}
-                          style={{
-                            transform: `translateY(-${Math.round(peakLevel * 22)}px)`,
-                            opacity: peakLevel > 0.04 ? 1 : 0.35,
-                          }}
-                          className="pointer-events-none absolute bottom-0 inset-x-0 h-[2px] bg-[#B8FFD9]"
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
+                <Desktop98SpectrumCanvas
+                  active={activeLoopsEnabled && trackChangePhase !== 'loading'}
+                  isLoading={trackChangePhase === 'loading'}
+                />
               </div>
 
               {/* Right Column: Scrolling Marquee + kbps/kHz + Clock + Horizontal Sliders */}

@@ -37,12 +37,17 @@ import {
   type AuroraDualAccents,
   type AuroraParticle,
   type AuroraTrackChangePhase,
-  type AuroraPixelDancerBeatState,
+  type AuroraPixelDancerPose,
 } from '../utils/auroraLogic';
 import { playbackClockStore, usePlaybackSecond } from '../utils/playbackStore';
+import { sharedAnimationClock } from '../utils/animationClock';
+import { useBatterySaver } from '../utils/batterySaver';
+import { useThemeAssets } from '../utils/themeStyleManager';
+import { useThemeLifecycleGuard } from '../utils/themeLifecycleGuard';
 import { retroAudio } from '../utils/retroAudioEngine';
 import { SyncedLyricsPanel } from './SyncedLyricsPanel';
-import type { TurntableDeckProps } from './TurntableDeck';
+import auroraDeckCss from '../themes/auroraDeck.css?inline';
+import type { TurntableDeckProps } from '../types/deckProps';
 
 export interface AuroraDeckProps extends TurntableDeckProps {
   auroraAccents?: AuroraDualAccents;
@@ -57,7 +62,254 @@ function getSafeClockSnapshot(): { timeText: string; dateText: string } {
   };
 }
 
-export const AuroraDeck: React.FC<AuroraDeckProps> = ({
+function drawPixelDancerCanvas(
+  ctx: CanvasRenderingContext2D,
+  pose: AuroraPixelDancerPose,
+  primaryHex: string,
+  secondaryHex: string
+): void {
+  ctx.clearRect(0, 0, 16, 20);
+
+  // Hologram Pedestal Ring Under Dancer Feet
+  ctx.globalAlpha = 0.75;
+  ctx.fillStyle = primaryHex;
+  ctx.fillRect(2, 18, 12, 1);
+  ctx.globalAlpha = 0.55;
+  ctx.fillStyle = secondaryHex;
+  ctx.fillRect(4, 19, 8, 1);
+  ctx.globalAlpha = 1;
+
+  // Neon Headphones & Visor Head
+  ctx.fillStyle = secondaryHex;
+  ctx.fillRect(5, 1, 6, 1);
+  ctx.fillRect(4, 2, 1, 3);
+  ctx.fillRect(11, 2, 1, 3);
+  ctx.fillStyle = '#101524';
+  ctx.fillRect(5, 2, 6, 4);
+
+  // Glowing Cyber Visor
+  ctx.fillStyle = primaryHex;
+  ctx.fillRect(5, 3, 5, 2);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(6, 3, 2, 1);
+
+  // Neon Cyber Jacket Torso + Equalizer Core
+  ctx.fillStyle = secondaryHex;
+  ctx.fillRect(5, 6, 6, 6);
+  ctx.fillStyle = '#0B1020';
+  ctx.fillRect(6, 7, 4, 4);
+  ctx.fillStyle = primaryHex;
+  ctx.fillRect(7, 8, 2, pose === 'beat-bop' ? 3 : 2);
+
+  // Left Arm (Reaches toward Floating Album Cover)
+  if (pose === 'art-highfive' || pose === 'spin-groove') {
+    ctx.fillStyle = primaryHex;
+    ctx.fillRect(1, 5, 4, 2);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 4, 2, 2);
+  } else if (pose === 'neon-wave') {
+    ctx.fillStyle = primaryHex;
+    ctx.fillRect(2, 6, 3, 2);
+    ctx.fillStyle = '#EAF2FF';
+    ctx.fillRect(2, 8, 2, 2);
+  } else {
+    ctx.fillStyle = primaryHex;
+    ctx.fillRect(3, 7, 2, 3);
+    ctx.fillStyle = '#EAF2FF';
+    ctx.fillRect(2, 9, 2, 2);
+  }
+
+  // Right Arm (Waves to the Beat)
+  if (pose === 'neon-wave' || pose === 'spin-groove') {
+    ctx.fillStyle = primaryHex;
+    ctx.fillRect(11, 5, 3, 2);
+    ctx.fillStyle = '#EAF2FF';
+    ctx.fillRect(13, 3, 2, 2);
+  } else if (pose === 'beat-bop') {
+    ctx.fillStyle = primaryHex;
+    ctx.fillRect(11, 8, 3, 2);
+    ctx.fillStyle = '#EAF2FF';
+    ctx.fillRect(13, 10, 2, 2);
+  } else {
+    ctx.fillStyle = primaryHex;
+    ctx.fillRect(11, 7, 2, 3);
+    ctx.fillStyle = '#EAF2FF';
+    ctx.fillRect(12, 9, 2, 2);
+  }
+
+  // Articulated Pixel Legs & Neon High-Top Kicks
+  if (pose === 'neon-wave') {
+    ctx.fillStyle = primaryHex;
+    ctx.fillRect(4, 12, 2, 4);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(3, 16, 3, 2);
+    ctx.fillStyle = secondaryHex;
+    ctx.fillRect(9, 12, 2, 5);
+    ctx.fillStyle = primaryHex;
+    ctx.fillRect(9, 17, 3, 1);
+  } else if (pose === 'spin-groove' || pose === 'art-highfive') {
+    ctx.fillStyle = secondaryHex;
+    ctx.fillRect(5, 12, 2, 5);
+    ctx.fillStyle = primaryHex;
+    ctx.fillRect(4, 17, 3, 1);
+    ctx.fillStyle = primaryHex;
+    ctx.fillRect(10, 12, 2, 4);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(10, 16, 3, 2);
+  } else if (pose === 'beat-bop') {
+    ctx.fillStyle = primaryHex;
+    ctx.fillRect(4, 12, 3, 3);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(3, 15, 3, 2);
+    ctx.fillStyle = primaryHex;
+    ctx.fillRect(9, 12, 3, 3);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(10, 15, 3, 2);
+  } else {
+    ctx.fillStyle = primaryHex;
+    ctx.fillRect(5, 12, 2, 5);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(4, 17, 3, 1);
+    ctx.fillStyle = primaryHex;
+    ctx.fillRect(9, 12, 2, 5);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(9, 17, 3, 1);
+  }
+}
+
+const AuroraSeekRow = React.memo<{
+  durationSec: number;
+  isStandby: boolean;
+  primaryHex: string;
+  secondaryHex: string;
+  onSeek: (targetSec: number) => void;
+}>(({ durationSec, isStandby, primaryHex, secondaryHex, onSeek }) => {
+  const currentSec = usePlaybackSecond();
+  const seekTrackRef = useRef<HTMLDivElement | null>(null);
+  const [isSeekScrubbing, setIsSeekScrubbing] = useState<boolean>(false);
+  const [scrubPreviewPct, setScrubPreviewPct] = useState<number | null>(null);
+  const [beamBendDyPx, setBeamBendDyPx] = useState<number>(0);
+
+  const safeDuration = Math.max(1, durationSec || 1);
+  const clampedSec = isStandby ? 0 : Math.min(safeDuration, Math.max(0, currentSec));
+  const progressPct = isStandby
+    ? 0
+    : scrubPreviewPct !== null
+      ? scrubPreviewPct
+      : Math.min(100, Math.max(0, (clampedSec / safeDuration) * 100));
+
+  const updateSeekFromPointer = (clientX: number, clientY: number, commit: boolean) => {
+    const el = seekTrackRef.current;
+    if (!el || isStandby) return;
+    const rect = el.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+    const dy = clientY - (rect.top + rect.height / 2);
+    const bent = computeAuroraBeamBend(ratio, dy, true);
+    setScrubPreviewPct(bent.percent);
+    setBeamBendDyPx(bent.bendDyPx);
+    if (commit) {
+      const targetSec = Math.round(ratio * safeDuration);
+      playbackClockStore.setTime(targetSec, true);
+      onSeek(targetSec);
+    }
+  };
+
+  return (
+    <div className="relative z-20 flex items-center gap-2.5 shrink-0">
+      <span
+        id="console-elapsed-time"
+        className="font-mono font-extralight text-[11px] text-[#EAF2FF] tabular-nums w-10 text-right shrink-0"
+      >
+        {formatDuration(clampedSec)}
+      </span>
+
+      <div
+        id="aurora-seek-bar"
+        ref={seekTrackRef}
+        role="slider"
+        tabIndex={0}
+        aria-label="Holographic Light-Beam Seek"
+        aria-valuemin={0}
+        aria-valuemax={safeDuration}
+        aria-valuenow={Math.round(clampedSec)}
+        data-scrubbing={isSeekScrubbing ? 'true' : 'false'}
+        onPointerDown={(e) => {
+          if (isStandby) return;
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          setIsSeekScrubbing(true);
+          updateSeekFromPointer(e.clientX, e.clientY, true);
+        }}
+        onPointerMove={(e) => {
+          if (!isSeekScrubbing) return;
+          updateSeekFromPointer(e.clientX, e.clientY, true);
+        }}
+        onPointerUp={(e) => {
+          e.currentTarget.releasePointerCapture?.(e.pointerId);
+          setIsSeekScrubbing(false);
+          setScrubPreviewPct(null);
+          setBeamBendDyPx(0);
+        }}
+        onKeyDown={(e) => {
+          if (isStandby) return;
+          if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            onSeek(Math.min(safeDuration, clampedSec + 5));
+          } else if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            onSeek(Math.max(0, clampedSec - 5));
+          }
+        }}
+        className="relative flex-1 h-6 flex items-center cursor-pointer touch-none"
+      >
+        <div
+          aria-hidden="true"
+          style={{
+            backgroundImage: `radial-gradient(circle, rgba(142, 154, 184, 0.55) 1.2px, transparent 1.2px)`,
+            backgroundSize: '8px 4px',
+            backgroundRepeat: 'repeat-x',
+            backgroundPosition: 'center',
+            transform: `translate3d(0, ${beamBendDyPx * 0.4}px, 0)`,
+          }}
+          className="w-full h-[3px] rounded-full opacity-80"
+        />
+
+        <div
+          aria-hidden="true"
+          style={{
+            width: `${progressPct}%`,
+            background: `linear-gradient(90deg, ${secondaryHex} 0%, ${primaryHex} 100%)`,
+            boxShadow: `0 0 12px ${primaryHex}`,
+            transform: `translate3d(0, ${beamBendDyPx}px, 0)`,
+          }}
+          className="absolute left-0 top-1/2 -translate-y-1/2 h-[3px] rounded-full"
+        />
+
+        <span
+          aria-hidden="true"
+          style={{
+            left: `${progressPct}%`,
+            backgroundColor: '#EAF2FF',
+            boxShadow: `0 0 14px ${primaryHex}, 0 0 6px #FFFFFF`,
+            transform: `translate3d(-50%, calc(-50% + ${beamBendDyPx}px), 0) scale(${
+              isSeekScrubbing ? 1.28 : 1
+            })`,
+          }}
+          className="pointer-events-none absolute top-1/2 w-3 h-3 rounded-full transition-transform duration-100"
+        />
+      </div>
+
+      <span
+        id="console-duration-time"
+        className="font-mono font-extralight text-[11px] text-[#8E9AB8] tabular-nums w-10 shrink-0"
+      >
+        {formatDuration(isStandby ? 0 : durationSec)}
+      </span>
+    </div>
+  );
+});
+AuroraSeekRow.displayName = 'AuroraSeekRow';
+
+export const AuroraDeck: React.FC<AuroraDeckProps> = React.memo(({
   track,
   isPlaying,
   isDocumentHidden,
@@ -86,6 +338,12 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
   onScratch,
   onResolvedPerTrackArtwork,
 }) => {
+  useThemeAssets('aurora-deck', auroraDeckCss);
+  useThemeLifecycleGuard('aurora-deck', '#turntable-console-card');
+
+  const batterySaver = useBatterySaver();
+  const effectiveLowPower = lowPowerMode || batterySaver.enabled;
+
   const doubleTapHideHandlers = useDoubleTapHideArt({
     enabled: !hideBoxArt,
     onHide: onToggleHideBoxArt,
@@ -95,11 +353,8 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
     isPlaying,
     isDocumentHidden,
     prefersReducedMotion,
-    lowPowerMode
+    effectiveLowPower
   );
-  const currentSec = usePlaybackSecond();
-  const safeDuration = Math.max(1, track.durationSec || 1);
-  const clampedSec = isStandby ? 0 : Math.min(safeDuration, Math.max(0, currentSec));
 
   // Dual art-extracted accents (passed from App canvas pass, or seed fallback)
   const resolvedAccents = useMemo<AuroraDualAccents>(() => {
@@ -166,13 +421,16 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
     onResolvedPerTrackArtwork,
   ]);
 
-  // Clock / date updates at 60s cadence, halted when hidden
+  // Clock / date updates at 15s cadence, halted when hidden
   const [clockSnapshot, setClockSnapshot] = useState(getSafeClockSnapshot);
   useEffect(() => {
     if (isDocumentHidden) return;
     setClockSnapshot(getSafeClockSnapshot());
     const id = window.setInterval(() => {
-      setClockSnapshot(getSafeClockSnapshot());
+      setClockSnapshot((prev) => {
+        const next = getSafeClockSnapshot();
+        return prev.timeText === next.timeText && prev.dateText === next.dateText ? prev : next;
+      });
     }, 15000);
     return () => window.clearInterval(id);
   }, [isDocumentHidden]);
@@ -189,7 +447,7 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
     if (prevTrackIdRef.current === track.id) return;
     prevTrackIdRef.current = track.id;
 
-    if (prefersReducedMotion || lowPowerMode || isDocumentHidden) {
+    if (prefersReducedMotion || effectiveLowPower || isDocumentHidden) {
       setTrackChangePhase('idle');
       return;
     }
@@ -211,41 +469,77 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
       window.clearTimeout(bloomTimer);
       window.clearTimeout(doneTimer);
     };
-  }, [track.id, prefersReducedMotion, lowPowerMode, isDocumentHidden]);
+  }, [track.id, prefersReducedMotion, effectiveLowPower, isDocumentHidden]);
 
-  // 3D Parallax tilt for levitating holo-disc (±6° spring-damped)
+  // 3D Parallax tilt for levitating holo-disc (±6° spring-damped, applied via ref without re-render)
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const [parallaxTilt, setParallaxTilt] = useState<{ rotateXDeg: number; rotateYDeg: number }>({
+  const holoDiscRef = useRef<HTMLDivElement | null>(null);
+  const parallaxRef = useRef<{ rotateXDeg: number; rotateYDeg: number }>({
     rotateXDeg: 0,
     rotateYDeg: 0,
   });
 
   const handleStagePointerMove = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      if (prefersReducedMotion || lowPowerMode) return;
+      if (prefersReducedMotion || effectiveLowPower) return;
       const rect = stageRef.current?.getBoundingClientRect();
       if (!rect || rect.width <= 0 || rect.height <= 0) return;
       const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
-      setParallaxTilt(computeAuroraParallaxTilt(nx, ny));
+      const next = computeAuroraParallaxTilt(nx, ny);
+      parallaxRef.current = next;
+      const discEl = holoDiscRef.current;
+      if (discEl) {
+        const scale =
+          trackChangePhase === 'collapse'
+            ? 'scale(0.06)'
+            : trackChangePhase === 'split'
+              ? 'scale(0.22)'
+              : 'scale(1)';
+        discEl.style.transform = `rotateX(${next.rotateXDeg}deg) rotateY(${next.rotateYDeg}deg) ${scale}`;
+      }
     },
-    [prefersReducedMotion, lowPowerMode]
+    [prefersReducedMotion, effectiveLowPower, trackChangePhase]
   );
 
   const handleStagePointerLeave = useCallback(() => {
-    setParallaxTilt({ rotateXDeg: 0, rotateYDeg: 0 });
-  }, []);
+    parallaxRef.current = { rotateXDeg: 0, rotateYDeg: 0 };
+    const discEl = holoDiscRef.current;
+    if (discEl) {
+      const scale =
+        trackChangePhase === 'collapse'
+          ? 'scale(0.06)'
+          : trackChangePhase === 'split'
+            ? 'scale(0.22)'
+            : 'scale(1)';
+      discEl.style.transform = `rotateX(0deg) rotateY(0deg) ${scale}`;
+    }
+  }, [trackChangePhase]);
 
-  // Drifting particles emitted from vertical light-beam needle (max 24, transform+opacity only, halted when paused/hidden)
-  // + Interactive Beat-Reactive Pixel Neon Dancer state synchronized in real time to audio/BPM
-  const [particles, setParticles] = useState<AuroraParticle[]>(() =>
-    generateAuroraParticles(AURORA_PALETTE.maxParticles)
+  // Particle & Beat-Reactive Pixel Dancer Refs (ZERO React state updates inside rAF!)
+  const particleLimit = effectiveLowPower
+    ? 0
+    : viewportLayout === 'mobile-portrait'
+      ? 10
+      : Math.min(24, AURORA_PALETTE.maxParticles);
+  const initialParticles = useMemo(
+    () => (particleLimit > 0 ? generateAuroraParticles(particleLimit) : []),
+    [particleLimit]
   );
+  const particlesStateRef = useRef<AuroraParticle[]>(initialParticles);
+  particlesStateRef.current = initialParticles;
+  const particleElRefs = useRef<Array<HTMLSpanElement | null>>([]);
+
+  const dancerBtnRef = useRef<HTMLButtonElement | null>(null);
+  const dancerCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const dancerTetherRef = useRef<HTMLSpanElement | null>(null);
+  const centerArtworkRef = useRef<HTMLDivElement | null>(null);
+  const lastDrawnPoseRef = useRef<AuroraPixelDancerPose | null>(null);
+
   const [dancerBoostActive, setDancerBoostActive] = useState<boolean>(false);
+  const dancerBoostRef = useRef<boolean>(false);
+  dancerBoostRef.current = dancerBoostActive;
   const dancerBoostTimerRef = useRef<number | null>(null);
-  const [dancerBeatState, setDancerBeatState] = useState<AuroraPixelDancerBeatState>(() =>
-    computePixelDancerBeatState(0, track.bpm || 122, 0.55, false, false)
-  );
 
   useEffect(() => {
     return () => {
@@ -256,54 +550,131 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
   }, []);
 
   const handleTriggerDancerBoost = useCallback(() => {
-    triggerButtonHaptic(lowPowerMode);
+    triggerButtonHaptic(effectiveLowPower);
     if (dancerBoostTimerRef.current !== null) {
       window.clearTimeout(dancerBoostTimerRef.current);
     }
     setDancerBoostActive(true);
-    setDancerBeatState((prev: AuroraPixelDancerBeatState) => ({
-      ...prev,
-      pose: 'art-highfive',
-      artReachXPx: -14,
-      glowAlpha: 1,
-    }));
+    const canvas = dancerCanvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (ctx) {
+      drawPixelDancerCanvas(ctx, 'art-highfive', primaryHex, secondaryHex);
+      lastDrawnPoseRef.current = 'art-highfive';
+    }
+    if (dancerBtnRef.current) {
+      dancerBtnRef.current.style.transform = 'translate3d(-14px, -2px, 0) scale(1.12)';
+    }
     dancerBoostTimerRef.current = window.setTimeout(() => {
       setDancerBoostActive(false);
       dancerBoostTimerRef.current = null;
     }, 900);
-  }, [lowPowerMode]);
+  }, [effectiveLowPower, primaryHex, secondaryHex]);
 
+  // Singleton sharedAnimationClock drives particle transform+opacity & pixel dancer canvas at <= 30fps
   useEffect(() => {
-    if (!activeLoopsEnabled) {
-      setDancerBeatState(
-        computePixelDancerBeatState(0, track.bpm || 122, 0, false, dancerBoostActive)
-      );
-      return;
+    const canvas = dancerCanvasRef.current;
+    if (canvas) {
+      canvas.width = 16;
+      canvas.height = 20;
     }
-    let rafId = 0;
-    let lastTs = performance.now();
-    const tick = (now: number) => {
-      const dtSec = Math.max(0.008, (now - lastTs) / 1000);
-      lastTs = now;
-      setParticles((prev) => stepAuroraParticles(prev, dtSec, true));
-      const syntheticEnergy =
-        0.52 + 0.38 * Math.abs(Math.sin(now * 0.0055)) + 0.1 * Math.cos(now * 0.013);
-      setDancerBeatState(
-        computePixelDancerBeatState(
-          now,
-          track.bpm || 122,
-          syntheticEnergy,
-          true,
-          dancerBoostActive
+    const ctx = canvas?.getContext('2d') ?? null;
+
+    const resetVisuals = () => {
+      const idleBeat = computePixelDancerBeatState(0, track.bpm || 122, 0, false, dancerBoostRef.current);
+      if (ctx) {
+        drawPixelDancerCanvas(ctx, idleBeat.pose, primaryHex, secondaryHex);
+        lastDrawnPoseRef.current = idleBeat.pose;
+      }
+      if (dancerBtnRef.current) {
+        dancerBtnRef.current.style.transform = `translate3d(${idleBeat.artReachXPx}px, ${idleBeat.bounceYPx}px, 0) rotate(${idleBeat.tiltDeg}deg) scale(${dancerBoostRef.current ? 1.12 : 1})`;
+      }
+      if (centerArtworkRef.current) {
+        centerArtworkRef.current.style.transform = 'translate3d(0px, 0px, 0)';
+      }
+      if (dancerTetherRef.current) {
+        dancerTetherRef.current.style.opacity = '0';
+      }
+      for (let i = 0; i < particleElRefs.current.length; i++) {
+        const el = particleElRefs.current[i];
+        if (el) el.style.opacity = '0';
+      }
+    };
+
+    resetVisuals();
+
+    if (!activeLoopsEnabled) {
+      return () => {
+        if (canvas) {
+          canvas.width = 0;
+          canvas.height = 0;
+        }
+      };
+    }
+
+    const unsubscribe = sharedAnimationClock.subscribe((frame) => {
+      if (frame.isIdleReset) {
+        resetVisuals();
+        return;
+      }
+
+      if (particleLimit > 0 && particlesStateRef.current.length > 0) {
+        particlesStateRef.current = stepAuroraParticles(
+          particlesStateRef.current,
+          frame.dtMs / 1000,
+          true
+        );
+        const list = particlesStateRef.current;
+        for (let i = 0; i < list.length; i++) {
+          const p = list[i];
+          const el = particleElRefs.current[i];
+          if (el && p) {
+            el.style.opacity = p.opacity.toFixed(2);
+            el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) scale(${p.scale.toFixed(2)})`;
+          }
+        }
+      }
+
+      const energy = Math.min(
+        1,
+        Math.max(
+          0.35,
+          frame.vu.left * 0.65 +
+            0.35 +
+            0.2 * Math.abs(Math.sin(frame.nowMs * 0.0055))
         )
       );
-      rafId = window.requestAnimationFrame(tick);
-    };
-    rafId = window.requestAnimationFrame(tick);
+      const beat = computePixelDancerBeatState(
+        frame.nowMs,
+        track.bpm || 122,
+        energy,
+        true,
+        dancerBoostRef.current
+      );
+
+      if (ctx && lastDrawnPoseRef.current !== beat.pose) {
+        drawPixelDancerCanvas(ctx, beat.pose, primaryHex, secondaryHex);
+        lastDrawnPoseRef.current = beat.pose;
+      }
+      if (dancerBtnRef.current) {
+        dancerBtnRef.current.style.transform = `translate3d(${beat.artReachXPx}px, ${beat.bounceYPx}px, 0) rotate(${beat.tiltDeg}deg) scale(${dancerBoostRef.current ? 1.12 : 1})`;
+      }
+      if (centerArtworkRef.current) {
+        centerArtworkRef.current.style.transform = `translate3d(${(beat.artReachXPx * 0.18).toFixed(1)}px, 0, 0)`;
+      }
+      if (dancerTetherRef.current) {
+        dancerTetherRef.current.style.opacity =
+          Math.abs(beat.artReachXPx) >= 6 ? String(beat.glowAlpha) : '0';
+      }
+    });
+
     return () => {
-      window.cancelAnimationFrame(rafId);
+      unsubscribe();
+      if (canvas) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
     };
-  }, [activeLoopsEnabled, track.bpm, dancerBoostActive]);
+  }, [activeLoopsEnabled, track.bpm, primaryHex, secondaryHex, particleLimit]);
 
   // Time-Shear scratch counter-rotation burst
   const [isTimeShearActive, setIsTimeShearActive] = useState<boolean>(false);
@@ -317,9 +688,9 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
   }, []);
 
   const handleTimeShear = () => {
-    triggerButtonHaptic(lowPowerMode);
+    triggerButtonHaptic(effectiveLowPower);
     onScratch('classic');
-    if (prefersReducedMotion || lowPowerMode) return;
+    if (prefersReducedMotion || effectiveLowPower) return;
     if (timeShearTimerRef.current !== null) {
       window.clearTimeout(timeShearTimerRef.current);
     }
@@ -384,34 +755,6 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
     ? calculateAuroraShardDragTilt(shardDragDelta.x, shardDragDelta.y, true)
     : 0;
 
-  // Horizontal Light-Beam Seek Scrubbing + Beam Bend
-  const seekTrackRef = useRef<HTMLDivElement | null>(null);
-  const [isSeekScrubbing, setIsSeekScrubbing] = useState<boolean>(false);
-  const [scrubPreviewPct, setScrubPreviewPct] = useState<number | null>(null);
-  const [beamBendDyPx, setBeamBendDyPx] = useState<number>(0);
-
-  const progressPct = isStandby
-    ? 0
-    : scrubPreviewPct !== null
-      ? scrubPreviewPct
-      : Math.min(100, Math.max(0, (clampedSec / safeDuration) * 100));
-
-  const updateSeekFromPointer = (clientX: number, clientY: number, commit: boolean) => {
-    const el = seekTrackRef.current;
-    if (!el || isStandby) return;
-    const rect = el.getBoundingClientRect();
-    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
-    const dy = clientY - (rect.top + rect.height / 2);
-    const bent = computeAuroraBeamBend(ratio, dy, true);
-    setScrubPreviewPct(bent.percent);
-    setBeamBendDyPx(bent.bendDyPx);
-    if (commit) {
-      const targetSec = Math.round(ratio * safeDuration);
-      playbackClockStore.setTime(targetSec, true);
-      onSeek(targetSec);
-    }
-  };
-
   // Vertical Light-Column Pointer Dragging (Volume + Pitch)
   const volumeColRef = useRef<HTMLDivElement | null>(null);
   const pitchColRef = useRef<HTMLDivElement | null>(null);
@@ -452,7 +795,7 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
         ? 0.96
         : isPlaying || isStandby
           ? 1
-          : AURORA_PALETTE.pausedDiscDimOpacity; // paused = dims 40% (0.6)
+          : AURORA_PALETTE.pausedDiscDimOpacity;
 
   const isCompactLandscape = viewportLayout === 'mobile-landscape';
   const playbackRateFactor = Math.max(0.6, (rpm === 45 ? 45 / 33.3333 : 1) * (1 + pitchPercent / 100));
@@ -461,10 +804,8 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
     <section
       id="turntable-console-card"
       data-aurora-active={activeLoopsEnabled ? 'true' : 'false'}
-      data-aurora-reduced={prefersReducedMotion || lowPowerMode ? 'true' : 'false'}
+      data-aurora-reduced={prefersReducedMotion || effectiveLowPower ? 'true' : 'false'}
       data-aurora-track-phase={trackChangePhase}
-      data-aurora-accent-1={primaryHex}
-      data-aurora-accent-2={secondaryHex}
       aria-label="Aurora Deck Holographic Instrument Console"
       className="aurora-glass-panel panel-contain relative w-full h-full min-h-0 rounded-[20px] px-3 sm:px-5 py-2.5 sm:py-3.5 flex flex-col justify-between gap-1.5 sm:gap-2.5 overflow-hidden text-[#EAF2FF]"
     >
@@ -487,7 +828,7 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
         aria-hidden="true"
         className="aurora-holo-grid-floor pointer-events-none absolute inset-x-0 bottom-0 h-[56%] z-0 opacity-75"
       />
-      {!prefersReducedMotion && !lowPowerMode && (
+      {!prefersReducedMotion && !effectiveLowPower && (
         <div
           id="aurora-laser-scanline"
           aria-hidden="true"
@@ -519,7 +860,7 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
             >
               {isStandby ? 'Awaiting Signal Input' : track.title}
             </h2>
-            {!prefersReducedMotion && !lowPowerMode && (
+            {!prefersReducedMotion && !effectiveLowPower && (
               <span
                 id="aurora-title-shimmer"
                 aria-hidden="true"
@@ -575,11 +916,7 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
           {/* Perspective Stage Holding the 9 Concentric Light Rings + Upright Center Card */}
           <div
             id="aurora-holo-stage"
-            data-parallax-x={parallaxTilt.rotateXDeg}
-            data-parallax-y={parallaxTilt.rotateYDeg}
-            style={{
-              perspective: '900px',
-            }}
+            style={{ perspective: '900px' }}
             className={`relative flex items-center justify-center ${
               isCompactLandscape
                 ? 'w-[140px] h-[140px]'
@@ -588,11 +925,12 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
           >
             <div
               id="aurora-holo-disc"
+              ref={holoDiscRef}
               data-ring-count={discRings.length}
               data-dimmed-paused={!isPlaying && !isStandby ? 'true' : 'false'}
               style={{
                 opacity: discDimOpacity,
-                transform: `rotateX(${parallaxTilt.rotateXDeg}deg) rotateY(${parallaxTilt.rotateYDeg}deg) ${discStageTransform}`,
+                transform: `rotateX(${parallaxRef.current.rotateXDeg}deg) rotateY(${parallaxRef.current.rotateYDeg}deg) ${discStageTransform}`,
                 transition: prefersReducedMotion
                   ? 'none'
                   : 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease',
@@ -623,7 +961,7 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
                 </div>
               )}
 
-              {/* 9 Concentric Rotating Light Rings (2 Extracted Art Colors Alternating, Inner Brighter & Faster) */}
+              {/* 9 Concentric Rotating Light Rings */}
               <div
                 id="aurora-rings-orbit-wrap"
                 className={`relative w-full h-full flex items-center justify-center ${
@@ -640,10 +978,9 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
                       height: `${ring.diameterPct}%`,
                       opacity: ring.opacity,
                       borderColor: auroraHexToRgba(ring.colorHex, Math.min(0.9, ring.opacity + 0.08)),
-                      boxShadow: `0 0 12px ${ring.glowRgba}, inset 0 0 8px ${auroraHexToRgba(
-                        ring.colorHex,
-                        0.18
-                      )}`,
+                      boxShadow: effectiveLowPower
+                        ? 'none'
+                        : `0 0 12px ${ring.glowRgba}, inset 0 0 8px ${auroraHexToRgba(ring.colorHex, 0.18)}`,
                       animationDuration: `${(ring.spinDurationSec / playbackRateFactor).toFixed(2)}s`,
                       animationPlayState: activeLoopsEnabled ? 'running' : 'paused',
                     }}
@@ -651,17 +988,14 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
                       ring.directionSign === 1 ? 'aurora-ring-spin-cw' : 'aurora-ring-spin-ccw'
                     }`}
                   >
-                    {/* Tiny Photon Node on Ring Perimeter (staggered azimuth so paused constellation stays balanced) */}
                     <span
-                      style={{
-                        transform: `rotate(${ring.index * 47}deg)`,
-                      }}
+                      style={{ transform: `rotate(${ring.index * 47}deg)` }}
                       className="absolute inset-0 pointer-events-none"
                     >
                       <span
                         style={{
                           backgroundColor: ring.colorHex,
-                          boxShadow: `0 0 8px ${ring.colorHex}`,
+                          boxShadow: effectiveLowPower ? 'none' : `0 0 8px ${ring.colorHex}`,
                         }}
                         className="absolute -top-[2.5px] left-1/2 -translate-x-1/2 w-[4.5px] h-[4.5px] rounded-full"
                       />
@@ -670,7 +1004,7 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
                 ))}
               </div>
 
-              {/* Translucent Center Album Art Floating Upright at Disc Center + Interactive Beat-Reactive Pixel Neon Dancer */}
+              {/* Translucent Center Album Art Floating Upright at Disc Center + Interactive Beat-Reactive Pixel Neon Dancer Canvas */}
               <div
                 id="vinyl-record-spinner"
                 data-aurora-upright="true"
@@ -678,15 +1012,15 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
               >
                 <div
                   id="vinyl-center-artwork"
+                  ref={centerArtworkRef}
                   style={{
                     borderColor: auroraHexToRgba(primaryHex, 0.62),
                     boxShadow: `0 0 26px ${auroraHexToRgba(primaryHex, 0.38)}, inset 0 0 14px ${auroraHexToRgba(
                       secondaryHex,
                       0.28
                     )}`,
-                    transform: `translate3d(${(dancerBeatState.artReachXPx * 0.18).toFixed(1)}px, 0, 0)`,
                   }}
-                  className="w-[34%] h-[34%] rounded-xl overflow-hidden border bg-[#06070C]/55 backdrop-blur-md flex items-center justify-center opacity-92 transition-transform duration-150"
+                  className="w-[34%] h-[34%] rounded-xl overflow-hidden border bg-[#06070C]/55 flex items-center justify-center opacity-92 transition-transform duration-150"
                 >
                   {!isStandby && resolvedArtworkUrl && !artworkBroken ? (
                     <img
@@ -705,155 +1039,40 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
                   )}
                 </div>
 
-                {/* Interactive Beat-Reactive Pixel Neon Dancer Character Dancing Alongside & Touching the Floating Album Art */}
+                {/* Interactive Beat-Reactive Pixel Neon Dancer (Canvas dpr=1 + Shared Clock Refs) */}
                 <button
                   id="aurora-pixel-neon-dancer"
+                  ref={dancerBtnRef}
                   type="button"
                   aria-label="Interactive Pixel Neon Dancer (Click to boost dance move)"
                   title="Pixel Neon Holo-Dancer · Synchronized to Track BPM (Click for Art High-Five!)"
-                  data-dancer-pose={dancerBeatState.pose}
                   data-dancer-active={activeLoopsEnabled ? 'true' : 'false'}
                   data-dancer-boost={dancerBoostActive ? 'true' : 'false'}
-                  data-art-reach-px={Math.abs(dancerBeatState.artReachXPx)}
                   onClick={handleTriggerDancerBoost}
                   style={{
-                    transform: `translate3d(${dancerBeatState.artReachXPx}px, ${dancerBeatState.bounceYPx}px, 0) rotate(${dancerBeatState.tiltDeg}deg) scale(${
-                      dancerBoostActive ? 1.12 : 1
-                    })`,
-                    filter: `drop-shadow(0 0 ${Math.round(
-                      8 + dancerBeatState.glowAlpha * 8
-                    )}px ${primaryHex}) drop-shadow(0 0 12px ${secondaryHex})`,
+                    filter: `drop-shadow(0 0 10px ${primaryHex}) drop-shadow(0 0 12px ${secondaryHex})`,
                   }}
                   className="pointer-events-auto absolute right-[6%] bottom-[13%] w-[54px] h-[64px] sm:w-[62px] sm:h-[74px] flex flex-col items-center justify-center bg-transparent border-0 p-0 cursor-pointer select-none z-30 transition-transform duration-75"
                 >
-                  {/* Holographic Energy Tether Connecting Dancer Hand to Floating Album Art on Beat Peaks */}
-                  {Math.abs(dancerBeatState.artReachXPx) >= 6 && (
-                    <span
-                      aria-hidden="true"
-                      style={{
-                        background: `linear-gradient(90deg, ${primaryHex} 0%, ${secondaryHex} 60%, transparent 100%)`,
-                        boxShadow: `0 0 10px ${primaryHex}`,
-                        opacity: dancerBeatState.glowAlpha,
-                      }}
-                      className="pointer-events-none absolute right-[76%] top-[36%] w-[24px] h-[2.5px] rounded-full"
-                    />
-                  )}
-
-                  {/* Crisp 16x20 Pixel-Art Neon Cyber Dancer SVG */}
-                  <svg
-                    viewBox="0 0 16 20"
-                    shapeRendering="crispEdges"
-                    className="w-full h-full overflow-visible"
+                  <span
+                    ref={dancerTetherRef}
                     aria-hidden="true"
-                  >
-                    {/* Hologram Pedestal Ring Under Dancer Feet */}
-                    <rect
-                      x="2"
-                      y="18"
-                      width="12"
-                      height="1"
-                      fill={primaryHex}
-                      opacity={0.75}
-                    />
-                    <rect
-                      x="4"
-                      y="19"
-                      width="8"
-                      height="1"
-                      fill={secondaryHex}
-                      opacity={0.55}
-                    />
+                    style={{
+                      background: `linear-gradient(90deg, ${primaryHex} 0%, ${secondaryHex} 60%, transparent 100%)`,
+                      boxShadow: `0 0 10px ${primaryHex}`,
+                      opacity: 0,
+                    }}
+                    className="pointer-events-none absolute right-[76%] top-[36%] w-[24px] h-[2.5px] rounded-full"
+                  />
 
-                    {/* Neon Headphones & Visor Head */}
-                    <rect x="5" y="1" width="6" height="1" fill={secondaryHex} />
-                    <rect x="4" y="2" width="1" height="3" fill={secondaryHex} />
-                    <rect x="11" y="2" width="1" height="3" fill={secondaryHex} />
-                    <rect x="5" y="2" width="6" height="4" fill="#101524" />
-                    {/* Glowing Cyber Visor */}
-                    <rect x="5" y="3" width="5" height="2" fill={primaryHex} />
-                    <rect x="6" y="3" width="2" height="1" fill="#FFFFFF" />
-
-                    {/* Neon Cyber Jacket Torso + Equalizer Core */}
-                    <rect x="5" y="6" width="6" height="6" fill={secondaryHex} />
-                    <rect x="6" y="7" width="4" height="4" fill="#0B1020" />
-                    <rect
-                      x="7"
-                      y="8"
-                      width="2"
-                      height={dancerBeatState.pose === 'beat-bop' ? '3' : '2'}
-                      fill={primaryHex}
-                    />
-
-                    {/* Left Arm (Reaches toward Floating Album Cover to High-Five / Spin It) */}
-                    {dancerBeatState.pose === 'art-highfive' ||
-                    dancerBeatState.pose === 'spin-groove' ? (
-                      <>
-                        <rect x="1" y="5" width="4" height="2" fill={primaryHex} />
-                        <rect x="0" y="4" width="2" height="2" fill="#FFFFFF" />
-                      </>
-                    ) : dancerBeatState.pose === 'neon-wave' ? (
-                      <>
-                        <rect x="2" y="6" width="3" height="2" fill={primaryHex} />
-                        <rect x="2" y="8" width="2" height="2" fill="#EAF2FF" />
-                      </>
-                    ) : (
-                      <>
-                        <rect x="3" y="7" width="2" height="3" fill={primaryHex} />
-                        <rect x="2" y="9" width="2" height="2" fill="#EAF2FF" />
-                      </>
-                    )}
-
-                    {/* Right Arm (Waves to the Beat) */}
-                    {dancerBeatState.pose === 'neon-wave' ||
-                    dancerBeatState.pose === 'spin-groove' ? (
-                      <>
-                        <rect x="11" y="5" width="3" height="2" fill={primaryHex} />
-                        <rect x="13" y="3" width="2" height="2" fill="#EAF2FF" />
-                      </>
-                    ) : dancerBeatState.pose === 'beat-bop' ? (
-                      <>
-                        <rect x="11" y="8" width="3" height="2" fill={primaryHex} />
-                        <rect x="13" y="10" width="2" height="2" fill="#EAF2FF" />
-                      </>
-                    ) : (
-                      <>
-                        <rect x="11" y="7" width="2" height="3" fill={primaryHex} />
-                        <rect x="12" y="9" width="2" height="2" fill="#EAF2FF" />
-                      </>
-                    )}
-
-                    {/* Articulated Pixel Legs & Neon High-Top Kicks */}
-                    {dancerBeatState.pose === 'neon-wave' ? (
-                      <>
-                        <rect x="4" y="12" width="2" height="4" fill={primaryHex} />
-                        <rect x="3" y="16" width="3" height="2" fill="#FFFFFF" />
-                        <rect x="9" y="12" width="2" height="5" fill={secondaryHex} />
-                        <rect x="9" y="17" width="3" height="1" fill={primaryHex} />
-                      </>
-                    ) : dancerBeatState.pose === 'spin-groove' ||
-                      dancerBeatState.pose === 'art-highfive' ? (
-                      <>
-                        <rect x="5" y="12" width="2" height="5" fill={secondaryHex} />
-                        <rect x="4" y="17" width="3" height="1" fill={primaryHex} />
-                        <rect x="10" y="12" width="2" height="4" fill={primaryHex} />
-                        <rect x="10" y="16" width="3" height="2" fill="#FFFFFF" />
-                      </>
-                    ) : dancerBeatState.pose === 'beat-bop' ? (
-                      <>
-                        <rect x="4" y="12" width="3" height="3" fill={primaryHex} />
-                        <rect x="3" y="15" width="3" height="2" fill="#FFFFFF" />
-                        <rect x="9" y="12" width="3" height="3" fill={primaryHex} />
-                        <rect x="10" y="15" width="3" height="2" fill="#FFFFFF" />
-                      </>
-                    ) : (
-                      <>
-                        <rect x="5" y="12" width="2" height="5" fill={primaryHex} />
-                        <rect x="4" y="17" width="3" height="1" fill="#FFFFFF" />
-                        <rect x="9" y="12" width="2" height="5" fill={primaryHex} />
-                        <rect x="9" y="17" width="3" height="1" fill="#FFFFFF" />
-                      </>
-                    )}
-                  </svg>
+                  <canvas
+                    ref={dancerCanvasRef}
+                    width={16}
+                    height={20}
+                    aria-hidden="true"
+                    style={{ imageRendering: 'pixelated' }}
+                    className="w-full h-full block"
+                  />
                 </button>
               </div>
 
@@ -875,7 +1094,7 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
                   }}
                   className="w-[2px] flex-1"
                 />
-                {/* Contact Spark + Recycled Drifting Particles (<= 24) */}
+                {/* Contact Spark + Recycled Drifting Particles driven via DOM refs (0 React re-renders) */}
                 <div id="aurora-needle-particles" className="relative w-0 h-0">
                   <span
                     style={{
@@ -884,15 +1103,17 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
                     }}
                     className="absolute -left-[3px] -top-[3px] w-[6px] h-[6px] rounded-full"
                   />
-                  {particles.map((p) => (
+                  {initialParticles.map((p, idx) => (
                     <span
                       key={p.id}
+                      ref={(el) => {
+                        particleElRefs.current[idx] = el;
+                      }}
                       data-aurora-particle={p.id}
                       style={{
                         backgroundColor: p.accentSlot === 0 ? primaryHex : secondaryHex,
-                        opacity: activeLoopsEnabled ? p.opacity : 0,
+                        opacity: 0,
                         transform: `translate3d(${p.x}px, ${p.y}px, 0) scale(${p.scale})`,
-                        transition: activeLoopsEnabled ? undefined : 'opacity 260ms ease',
                       }}
                       className="absolute left-0 top-0 w-[3.5px] h-[3.5px] rounded-full pointer-events-none"
                     />
@@ -928,7 +1149,6 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
               aria-label="Draggable Album Art Glass Shard"
               title="Drag glass shard · Double-click to hide album art"
               data-dragging={isShardDragging ? 'true' : 'false'}
-              data-magnetic-tilt={shardMagneticTiltDeg}
               onPointerDown={handleShardPointerDown}
               onPointerDownCapture={doubleTapHideHandlers.onPointerDownCapture}
               onPointerMove={handleShardPointerMove}
@@ -1099,7 +1319,7 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
           isStandby={isStandby}
           isPlaying={isPlaying}
           isDocumentHidden={isDocumentHidden}
-          lowPowerMode={lowPowerMode}
+          lowPowerMode={effectiveLowPower}
           playbackRate={playbackRateFactor}
           prefersReducedMotion={prefersReducedMotion}
           themePalette={themePalette}
@@ -1111,101 +1331,14 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
         />
       </div>
 
-      {/* Horizontal Light-Beam Seek Timeline (Solid Elapsed, Dotted Trail, Orb Thumb, Scrub Bend) */}
-      <div className="relative z-20 flex items-center gap-2.5 shrink-0">
-        <span
-          id="console-elapsed-time"
-          className="font-mono font-extralight text-[11px] text-[#EAF2FF] tabular-nums w-10 text-right shrink-0"
-        >
-          {formatDuration(clampedSec)}
-        </span>
-
-        <div
-          id="aurora-seek-bar"
-          ref={seekTrackRef}
-          role="slider"
-          tabIndex={0}
-          aria-label="Holographic Light-Beam Seek"
-          aria-valuemin={0}
-          aria-valuemax={safeDuration}
-          aria-valuenow={Math.round(clampedSec)}
-          data-scrubbing={isSeekScrubbing ? 'true' : 'false'}
-          data-beam-bend-px={beamBendDyPx}
-          onPointerDown={(e) => {
-            if (isStandby) return;
-            e.currentTarget.setPointerCapture?.(e.pointerId);
-            setIsSeekScrubbing(true);
-            updateSeekFromPointer(e.clientX, e.clientY, true);
-          }}
-          onPointerMove={(e) => {
-            if (!isSeekScrubbing) return;
-            updateSeekFromPointer(e.clientX, e.clientY, true);
-          }}
-          onPointerUp={(e) => {
-            e.currentTarget.releasePointerCapture?.(e.pointerId);
-            setIsSeekScrubbing(false);
-            setScrubPreviewPct(null);
-            setBeamBendDyPx(0);
-          }}
-          onKeyDown={(e) => {
-            if (isStandby) return;
-            if (e.key === 'ArrowRight') {
-              e.preventDefault();
-              onSeek(Math.min(safeDuration, clampedSec + 5));
-            } else if (e.key === 'ArrowLeft') {
-              e.preventDefault();
-              onSeek(Math.max(0, clampedSec - 5));
-            }
-          }}
-          className="relative flex-1 h-6 flex items-center cursor-pointer touch-none"
-        >
-          {/* Remaining Dotted Particle Trail */}
-          <div
-            aria-hidden="true"
-            style={{
-              backgroundImage: `radial-gradient(circle, rgba(142, 154, 184, 0.55) 1.2px, transparent 1.2px)`,
-              backgroundSize: '8px 4px',
-              backgroundRepeat: 'repeat-x',
-              backgroundPosition: 'center',
-              transform: `translate3d(0, ${beamBendDyPx * 0.4}px, 0)`,
-            }}
-            className="w-full h-[3px] rounded-full opacity-80"
-          />
-
-          {/* Solid Accent Elapsed Beam */}
-          <div
-            aria-hidden="true"
-            style={{
-              width: `${progressPct}%`,
-              background: `linear-gradient(90deg, ${secondaryHex} 0%, ${primaryHex} 100%)`,
-              boxShadow: `0 0 12px ${primaryHex}`,
-              transform: `translate3d(0, ${beamBendDyPx}px, 0)`,
-            }}
-            className="absolute left-0 top-1/2 -translate-y-1/2 h-[3px] rounded-full"
-          />
-
-          {/* Glowing Orb Thumb */}
-          <span
-            aria-hidden="true"
-            style={{
-              left: `${progressPct}%`,
-              backgroundColor: '#EAF2FF',
-              boxShadow: `0 0 14px ${primaryHex}, 0 0 6px #FFFFFF`,
-              transform: `translate3d(-50%, calc(-50% + ${beamBendDyPx}px), 0) scale(${
-                isSeekScrubbing ? 1.28 : 1
-              })`,
-            }}
-            className="pointer-events-none absolute top-1/2 w-3 h-3 rounded-full transition-transform duration-100"
-          />
-        </div>
-
-        <span
-          id="console-duration-time"
-          className="font-mono font-extralight text-[11px] text-[#8E9AB8] tabular-nums w-10 shrink-0"
-        >
-          {formatDuration(isStandby ? 0 : track.durationSec)}
-        </span>
-      </div>
+      {/* Horizontal Light-Beam Seek Timeline (Isolated 1Hz Leaf Component) */}
+      <AuroraSeekRow
+        durationSec={track.durationSec}
+        isStandby={isStandby}
+        primaryHex={primaryHex}
+        secondaryHex={secondaryHex}
+        onSeek={onSeek}
+      />
 
       {/* Floating Frosted-Glass Transport Dock */}
       <div
@@ -1224,7 +1357,7 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
             aria-label="Shuffle"
             title="Toggle Shuffle"
             onClick={() => {
-              triggerButtonHaptic(lowPowerMode);
+              triggerButtonHaptic(effectiveLowPower);
               onToggleShuffle();
             }}
             className={`relative w-8 h-8 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
@@ -1250,7 +1383,7 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
             aria-label="Previous Track"
             title="Previous Track"
             onClick={() => {
-              triggerButtonHaptic(lowPowerMode);
+              triggerButtonHaptic(effectiveLowPower);
               onPrevious();
             }}
             className="w-8 h-8 rounded-full bg-white/[0.05] border border-white/[0.12] text-[#EAF2FF] hover:border-[#4DE1FF]/60 flex items-center justify-center transition-colors cursor-pointer"
@@ -1285,7 +1418,7 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
             aria-label={isPlaying ? 'Pause' : 'Play'}
             title={isPlaying ? 'Pause' : 'Play'}
             onClick={() => {
-              triggerButtonHaptic(lowPowerMode);
+              triggerButtonHaptic(effectiveLowPower);
               if (!isPlaying) {
                 retroAudio.triggerAuroraStartCue();
               }
@@ -1317,7 +1450,7 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
             aria-label="Stop Playback"
             title="Stop"
             onClick={() => {
-              triggerButtonHaptic(lowPowerMode);
+              triggerButtonHaptic(effectiveLowPower);
               retroAudio.triggerAuroraStopCue();
               onStop();
             }}
@@ -1332,7 +1465,7 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
             aria-label="Next Track"
             title="Next Track"
             onClick={() => {
-              triggerButtonHaptic(lowPowerMode);
+              triggerButtonHaptic(effectiveLowPower);
               onNext();
             }}
             className="w-8 h-8 rounded-full bg-white/[0.05] border border-white/[0.12] text-[#EAF2FF] hover:border-[#4DE1FF]/60 flex items-center justify-center transition-colors cursor-pointer"
@@ -1351,7 +1484,7 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
             aria-label="Repeat Track"
             title="Toggle Repeat"
             onClick={() => {
-              triggerButtonHaptic(lowPowerMode);
+              triggerButtonHaptic(effectiveLowPower);
               onToggleRepeatOne();
             }}
             className={`relative w-8 h-8 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
@@ -1377,7 +1510,7 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
             aria-label={`Speed ${rpm} RPM`}
             title={`Toggle Hologram Spin (${rpm} / ${rpm === 33 ? 45 : 33})`}
             onClick={() => {
-              triggerButtonHaptic(lowPowerMode);
+              triggerButtonHaptic(effectiveLowPower);
               onChangeRpm(rpm === 33 ? 45 : 33);
             }}
             className="h-8 px-2 rounded-full bg-white/[0.05] border border-white/[0.14] font-mono font-extralight text-[10px] tabular-nums text-[#8E9AB8] hover:text-[#4DE1FF] hover:border-[#4DE1FF]/50 transition-colors cursor-pointer"
@@ -1388,4 +1521,4 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = ({
       </div>
     </section>
   );
-};
+});

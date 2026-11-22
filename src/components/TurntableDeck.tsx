@@ -46,6 +46,8 @@ import {
 import { playbackClockStore, usePlaybackSecond } from '../utils/playbackStore';
 import { SyncedLyricsPanel } from './SyncedLyricsPanel';
 import { useDoubleTapHideArt } from '../hooks/useDoubleTapHideArt';
+import { useThemeAssets } from '../utils/themeStyleManager';
+import retroTurntableCss from '../themes/retroTurntable.css?inline';
 
 export interface TurntableDeckProps {
   track: TrackItem;
@@ -1241,6 +1243,7 @@ export const TurntableDeck = React.memo<TurntableDeckProps>(
     parentPlaylistCoverUrl,
     onResolvedPerTrackArtwork,
   }) => {
+    useThemeAssets('retro-turntable', retroTurntableCss);
     const doubleTapHideHandlers = useDoubleTapHideArt({
       enabled: !hideBoxArt,
       onHide: onToggleHideBoxArt,
@@ -2038,7 +2041,7 @@ export const TurntableDeck = React.memo<TurntableDeckProps>(
                   className="pointer-events-none absolute inset-0 rounded-full overflow-hidden select-none z-20"
                 >
                   <img
-                    src="/turntable/vinyl-light-overlay.png"
+                    src="/turntable/vinyl-light-overlay.webp"
                     alt=""
                     aria-hidden="true"
                     draggable={false}

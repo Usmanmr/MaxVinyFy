@@ -5,7 +5,6 @@ import React, {
   useRef,
   useMemo,
   useCallback,
-  useImperativeHandle,
 } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -24,11 +23,11 @@ import {
   shouldRunActiveAnimationLoops,
   type YouTubeGrabFrame,
 } from '../utils/playerLogic';
-import {
-  buildYouTubeCandidateQueue,
-  loadYouTubeIframeApi,
-  type YTPlayerInstance,
-} from '../utils/youtubePlayer';
+import { buildYouTubeCandidateQueue } from '../utils/youtubePlayer';
+import { useYouTubeVideoSlot } from './GlobalYouTubePortal';
+import { useThemeAssets } from '../utils/themeStyleManager';
+import { useThemeLifecycleGuard } from '../utils/themeLifecycleGuard';
+import squirclePmpCss from '../themes/squirclePmp.css?inline';
 import {
   SQUIRCLE_HOME_MENU_ITEMS,
   ZUNE_OS_SCREEN_ORDER,
@@ -64,10 +63,86 @@ import {
   type ZuneColorwayId,
 } from '../utils/squirclePmpLogic';
 import { retroAudio } from '../utils/retroAudioEngine';
-import { playbackClockStore, usePlaybackSecond } from '../utils/playbackStore';
+import { playbackClockStore, usePlaybackSecond, usePlaybackTvBucket } from '../utils/playbackStore';
 import { SyncedLyricsPanel } from './SyncedLyricsPanel';
-import type { TurntableDeckProps } from './TurntableDeck';
+import type { TurntableDeckProps } from '../types/deckProps';
 import { useDoubleTapHideArt } from '../hooks/useDoubleTapHideArt';
+
+const SquircleNowPlayingProgress = React.memo<{
+  safeDuration: number;
+  isStandby: boolean;
+  onScrub: (e: React.PointerEvent<HTMLDivElement>) => void;
+}>(({ safeDuration, isStandby, onScrub }) => {
+  const currentTimeSec = usePlaybackSecond();
+  const progressPct =
+    safeDuration > 0 ? Math.max(0, Math.min(100, (currentTimeSec / safeDuration) * 100)) : 0;
+  const { elapsed: elapsedDisplay, total: totalDisplay } = useMemo(
+    () => formatSquircleOversizedTime(currentTimeSec, safeDuration),
+    [currentTimeSec, safeDuration]
+  );
+
+  return (
+    <div
+      className="pointer-events-auto shrink-0 flex flex-col"
+      style={{ margin: '1.8cqh 12cqw 3cqh 6.5cqw' }}
+    >
+      <div
+        id="sq-progress-track"
+        role="slider"
+        aria-label="Track progress"
+        aria-valuemin={0}
+        aria-valuemax={Math.max(1, Math.round(safeDuration))}
+        aria-valuenow={Math.round(currentTimeSec)}
+        tabIndex={0}
+        onPointerDown={(e) => {
+          if (!isStandby && safeDuration > 0) onScrub(e);
+        }}
+        className="relative w-full py-[1.6cqh] flex items-center cursor-pointer touch-none"
+      >
+        <div
+          className="relative w-full overflow-hidden"
+          style={{
+            height: '2px',
+            backgroundColor: 'rgba(255, 255, 255, 0.28)',
+          }}
+        >
+          <div
+            className="h-full bg-white transition-[width] duration-150 ease-linear"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+      </div>
+
+      <div
+        className="flex justify-between items-baseline"
+        style={{ marginTop: '0.5cqh' }}
+      >
+        <span
+          id="sq-elapsed-numeral"
+          className="font-light tabular-nums"
+          style={{
+            color: '#E2EBF4',
+            fontSize: '3.6cqh',
+            lineHeight: 1,
+          }}
+        >
+          {elapsedDisplay}
+        </span>
+        <span
+          id="sq-total-duration"
+          className="font-light tabular-nums"
+          style={{
+            color: '#9BB0C4',
+            fontSize: '3.6cqh',
+            lineHeight: 1,
+          }}
+        >
+          {totalDisplay}
+        </span>
+      </div>
+    </div>
+  );
+});
 
 /**
  * Live lowercase time + uppercase date strip shown on Now Playing / Settings sub-screens
@@ -129,353 +204,6 @@ const KEYHOLE_DPAD_CUTOUT_PATH =
 
 const KEYHOLE_SCREEN_CUTOUT_PATH =
   'M 122 121 H 878 V 1130 H 122 Z';
-
-interface ZuneResilientYouTubePlayerHandle {
-  triggerUserGesturePlay: () => void;
-}
-
-const ZuneResilientYouTubePlayer = React.memo(
-  React.forwardRef<
-    ZuneResilientYouTubePlayerHandle,
-    {
-      primaryVideoId?: string;
-      alternateVideoIds?: readonly string[];
-      isPlaying: boolean;
-      trackKey: string;
-      seekEvent?: { timeSec: number; nonce: number };
-      onAllCandidatesFailed: () => void;
-    }
-  >(({ primaryVideoId, alternateVideoIds = [], isPlaying, trackKey, seekEvent, onAllCandidatesFailed }, ref) => {
-    const hostRef = useRef<HTMLDivElement | null>(null);
-    const playerRef = useRef<YTPlayerInstance | null>(null);
-    const isPlayerReadyRef = useRef<boolean>(false);
-    const pendingVideoIdRef = useRef<string | null>(null);
-    const isPlayingRef = useRef<boolean>(isPlaying);
-    isPlayingRef.current = isPlaying;
-
-    const candidateQueue = useMemo(
-      () => buildYouTubeCandidateQueue(primaryVideoId, alternateVideoIds),
-      [primaryVideoId, alternateVideoIds]
-    );
-    const [candidateIndex, setCandidateIndex] = useState<number>(0);
-    const [isMaskingSwitch, setIsMaskingSwitch] = useState<boolean>(true);
-    const [allFailed, setAllFailed] = useState<boolean>(false);
-
-    const candidateQueueRef = useRef<string[]>(candidateQueue);
-    candidateQueueRef.current = candidateQueue;
-    const candidateIndexRef = useRef<number>(candidateIndex);
-    candidateIndexRef.current = candidateIndex;
-
-    const stallTimerRef = useRef<number | null>(null);
-    const debounceTimerRef = useRef<number | null>(null);
-
-    const activeVideoId = candidateQueue[candidateIndex] ?? '';
-
-    const clearStallTimer = useCallback(() => {
-      if (stallTimerRef.current !== null) {
-        window.clearTimeout(stallTimerRef.current);
-        stallTimerRef.current = null;
-      }
-    }, []);
-
-    const enforceStrictSilence = useCallback((p: YTPlayerInstance | null) => {
-      if (!p) return;
-      try {
-        p.mute?.();
-        p.setVolume?.(0);
-      } catch {
-        // ignore cross-origin YT errors
-      }
-    }, []);
-
-    useImperativeHandle(
-      ref,
-      () => ({
-        triggerUserGesturePlay: () => {
-          const p = playerRef.current;
-          if (!p || !isPlayerReadyRef.current) return;
-          try {
-            p.mute?.();
-            p.setVolume?.(0);
-            p.playVideo?.();
-          } catch {
-            // ignore cross-origin YT errors
-          }
-        },
-      }),
-      []
-    );
-
-    const advanceToNextCandidate = useCallback(() => {
-      clearStallTimer();
-      setIsMaskingSwitch(true);
-      const nextIdx = candidateIndexRef.current + 1;
-      if (nextIdx < candidateQueueRef.current.length) {
-        setCandidateIndex(nextIdx);
-      } else {
-        setAllFailed(true);
-        onAllCandidatesFailed();
-      }
-    }, [clearStallTimer, onAllCandidatesFailed]);
-
-    const startStallWatch = useCallback(() => {
-      clearStallTimer();
-      stallTimerRef.current = window.setTimeout(() => {
-        const p = playerRef.current;
-        if (!p) return;
-        try {
-          const state = p.getPlayerState?.();
-          if (state === -1 || state === undefined) {
-            advanceToNextCandidate();
-          }
-        } catch {
-          advanceToNextCandidate();
-        }
-      }, 5000);
-    }, [clearStallTimer, advanceToNextCandidate]);
-
-    useEffect(() => {
-      setCandidateIndex(0);
-      setAllFailed(false);
-      setIsMaskingSwitch(true);
-    }, [trackKey, primaryVideoId]);
-
-    useEffect(() => {
-      if (allFailed || !activeVideoId) return;
-      let cancelled = false;
-
-      loadYouTubeIframeApi()
-        .then((YT) => {
-          if (cancelled || !hostRef.current) return;
-          if (playerRef.current) return;
-
-          const mountNode = document.createElement('div');
-          mountNode.style.width = '100%';
-          mountNode.style.height = '100%';
-          hostRef.current.innerHTML = '';
-          hostRef.current.appendChild(mountNode);
-
-          const origin = typeof window !== 'undefined' ? window.location.origin : '';
-          const widgetReferrer = typeof window !== 'undefined' ? window.location.href : '';
-
-          isPlayerReadyRef.current = false;
-          startStallWatch();
-
-          const player = new YT.Player(mountNode, {
-            width: '100%',
-            height: '100%',
-            videoId: activeVideoId,
-            host: 'https://www.youtube.com',
-            playerVars: {
-              autoplay: 1,
-              mute: 1,
-              controls: 0,
-              modestbranding: 1,
-              rel: 0,
-              iv_load_policy: 3,
-              playsinline: 1,
-              enablejsapi: 1,
-              origin,
-              widget_referrer: widgetReferrer,
-            },
-            events: {
-              onReady: (ev) => {
-                if (cancelled) return;
-                isPlayerReadyRef.current = true;
-                const p = ev.target;
-                enforceStrictSilence(p);
-
-                try {
-                  const iframeEl = p.getIframe?.();
-                  if (iframeEl) {
-                    iframeEl.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
-                    iframeEl.setAttribute(
-                      'allow',
-                      'autoplay; encrypted-media; picture-in-picture; fullscreen'
-                    );
-                    iframeEl.style.width = '100%';
-                    iframeEl.style.height = '100%';
-                    iframeEl.style.border = '0';
-                    iframeEl.style.pointerEvents = 'none';
-                  }
-                } catch {
-                  // ignore DOM attribute errors
-                }
-
-                const curSec = Math.max(0, Math.floor(playbackClockStore.getCurrentTimeSec()));
-                if (pendingVideoIdRef.current && pendingVideoIdRef.current !== activeVideoId) {
-                  const queuedId = pendingVideoIdRef.current;
-                  pendingVideoIdRef.current = null;
-                  p.loadVideoById?.({ videoId: queuedId, startSeconds: curSec });
-                  enforceStrictSilence(p);
-                  startStallWatch();
-                } else {
-                  if (curSec > 1) {
-                    p.seekTo?.(curSec, true);
-                  }
-                  if (isPlayingRef.current) {
-                    p.playVideo?.();
-                  } else {
-                    p.pauseVideo?.();
-                  }
-                }
-              },
-              onStateChange: (ev) => {
-                if (cancelled) return;
-                enforceStrictSilence(ev.target);
-                if (ev.data === 1 || ev.data === 2 || ev.data === 5) {
-                  clearStallTimer();
-                  setIsMaskingSwitch(false);
-                } else if (ev.data === -1) {
-                  startStallWatch();
-                }
-              },
-              onError: () => {
-                if (cancelled) return;
-                advanceToNextCandidate();
-              },
-            },
-          });
-
-          playerRef.current = player;
-        })
-        .catch(() => {
-          if (!cancelled) {
-            setAllFailed(true);
-            onAllCandidatesFailed();
-          }
-        });
-
-      return () => {
-        cancelled = true;
-      };
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [allFailed]);
-
-    useEffect(() => {
-      if (!activeVideoId || allFailed) return;
-      if (debounceTimerRef.current !== null) {
-        window.clearTimeout(debounceTimerRef.current);
-      }
-
-      debounceTimerRef.current = window.setTimeout(() => {
-        const player = playerRef.current;
-        if (!player) return;
-        if (!isPlayerReadyRef.current) {
-          pendingVideoIdRef.current = activeVideoId;
-          return;
-        }
-        setIsMaskingSwitch(true);
-        startStallWatch();
-        try {
-          const curSec = Math.max(0, Math.floor(playbackClockStore.getCurrentTimeSec()));
-          player.loadVideoById?.({ videoId: activeVideoId, startSeconds: curSec });
-          enforceStrictSilence(player);
-          if (isPlayingRef.current) {
-            player.playVideo?.();
-          } else {
-            player.pauseVideo?.();
-          }
-        } catch {
-          advanceToNextCandidate();
-        }
-      }, 200);
-
-      return () => {
-        if (debounceTimerRef.current !== null) {
-          window.clearTimeout(debounceTimerRef.current);
-          debounceTimerRef.current = null;
-        }
-      };
-    }, [
-      activeVideoId,
-      allFailed,
-      startStallWatch,
-      enforceStrictSilence,
-      advanceToNextCandidate,
-    ]);
-
-    useEffect(() => {
-      const player = playerRef.current;
-      if (!player || !isPlayerReadyRef.current || allFailed) return;
-      try {
-        enforceStrictSilence(player);
-        if (isPlaying) {
-          player.playVideo?.();
-        } else {
-          player.pauseVideo?.();
-        }
-      } catch {
-        // ignore YT sync errors
-      }
-    }, [isPlaying, allFailed, enforceStrictSilence]);
-
-    useEffect(() => {
-      const player = playerRef.current;
-      if (!player || !isPlayerReadyRef.current || allFailed || !seekEvent || seekEvent.nonce === 0) {
-        return;
-      }
-      try {
-        player.seekTo?.(Math.max(0, Math.floor(seekEvent.timeSec)), true);
-      } catch {
-        // ignore YT seek errors
-      }
-    }, [seekEvent?.nonce, seekEvent?.timeSec, allFailed]);
-
-    useEffect(() => {
-      return () => {
-        clearStallTimer();
-        if (debounceTimerRef.current !== null) {
-          window.clearTimeout(debounceTimerRef.current);
-          debounceTimerRef.current = null;
-        }
-        isPlayerReadyRef.current = false;
-        pendingVideoIdRef.current = null;
-        const p = playerRef.current;
-        playerRef.current = null;
-        if (p) {
-          try {
-            p.mute?.();
-            p.pauseVideo?.();
-            p.destroy?.();
-          } catch {
-            // ignore cleanup errors
-          }
-        }
-      };
-    }, [clearStallTimer]);
-
-    if (allFailed || !activeVideoId) {
-      return null;
-    }
-
-    return (
-      <div
-        id="sq-video-viewport"
-        data-testid="sq-video-viewport"
-        data-youtube-video-id={activeVideoId}
-        style={{
-          isolation: 'isolate',
-          transform: 'translateZ(0)',
-        }}
-        className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-[#060708]"
-      >
-        <div
-          ref={hostRef}
-          className="pointer-events-none w-full h-full scale-[1.08]"
-        />
-        {isMaskingSwitch && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-10 bg-[#060708]/25 transition-opacity duration-300"
-          />
-        )}
-      </div>
-    );
-  })
-);
-
-ZuneResilientYouTubePlayer.displayName = 'ZuneResilientYouTubePlayer';
 
 export const SquirclePmpDeck: React.FC<TurntableDeckProps> = ({
   track,
@@ -608,25 +336,21 @@ export const SquirclePmpDeck: React.FC<TurntableDeckProps> = ({
     }
   };
 
+  useThemeAssets('squircle-pmp', squirclePmpCss);
+  useThemeLifecycleGuard('squircle-pmp', '#sq-player-stage');
+
+  const tvBucketSec = usePlaybackTvBucket();
   const activeLoopsEnabled = shouldRunActiveAnimationLoops(
     isPlaying,
     isDocumentHidden,
     prefersReducedMotion,
     lowPowerMode
   );
-  const currentTimeSec = usePlaybackSecond();
   const safeDuration = Math.max(0, track.durationSec || 0);
-  const progressPct =
-    safeDuration > 0 ? Math.max(0, Math.min(100, (currentTimeSec / safeDuration) * 100)) : 0;
 
   const tracks = useMemo(
     () => (playlistTracks && playlistTracks.length > 0 ? playlistTracks : isStandby ? [] : [track]),
     [playlistTracks, isStandby, track]
-  );
-
-  const { elapsed: elapsedDisplay, total: totalDisplay } = useMemo(
-    () => formatSquircleOversizedTime(currentTimeSec, safeDuration),
-    [currentTimeSec, safeDuration]
   );
 
   // Whenever a song is loaded/playing, default to authentic Zune 30 Now Playing album-art screen
@@ -634,7 +358,6 @@ export const SquirclePmpDeck: React.FC<TurntableDeckProps> = ({
     !isStandby ? 'now-playing' : 'home'
   );
   const [isPortraitVideoCollapsed, setIsPortraitVideoCollapsed] = useState<boolean>(false);
-  const ytPlayerRef = useRef<ZuneResilientYouTubePlayerHandle | null>(null);
 
   // Translucent Zune Volume Overlay Strip (auto-fades after 1.6s)
   const [volumeOverlayVisible, setVolumeOverlayVisible] = useState<boolean>(false);
@@ -807,7 +530,6 @@ export const SquirclePmpDeck: React.FC<TurntableDeckProps> = ({
   const [isVideoFullscreen, setIsVideoFullscreen] = useState<boolean>(false);
   const [fsControlsVisible, setFsControlsVisible] = useState<boolean>(true);
   const fsOverlayRef = useRef<HTMLDivElement | null>(null);
-  const fsIframeRef = useRef<HTMLIFrameElement | null>(null);
   const fsHideTimerRef = useRef<number | null>(null);
   const lastVideoTapMsRef = useRef<number>(0);
 
@@ -917,6 +639,35 @@ export const SquirclePmpDeck: React.FC<TurntableDeckProps> = ({
     [activeVideoId, iframeUnavailable, isStandby, mediaViewMode]
   );
 
+  const zuneCandidateQueue = useMemo(
+    () => buildYouTubeCandidateQueue(activeVideoId, alternateVideoIds),
+    [activeVideoId, alternateVideoIds]
+  );
+
+  const isZunePortalVisible = Boolean(
+    !isStandby &&
+      activeVideoId &&
+      !iframeUnavailable &&
+      ((videoDisplayState.showVideoIframe && !isVideoFullscreen) || isVideoFullscreen)
+  );
+
+  const zuneVideoSlotRef = useYouTubeVideoSlot({
+    enabled: !isStandby && zuneCandidateQueue.length > 0,
+    candidateQueue: zuneCandidateQueue,
+    isVisible: isZunePortalVisible,
+    isPlaying: isVideoFullscreen ? true : Boolean(isPlaying && !isDocumentHidden),
+    muted: !isVideoFullscreen,
+    volumePct: isVideoFullscreen ? 100 : 0,
+    isFullscreen: isVideoFullscreen,
+    scale: isVideoFullscreen ? 1 : 1.08,
+    borderRadius: isVideoFullscreen ? '0px' : '12px',
+    zIndex: 12,
+    seekEvent,
+    trackTitle: track.title,
+    onAllCandidatesFailed: () => setIframeUnavailable(true),
+    onPlaybackReadyOrPlaying: () => setIframeUnavailable(false),
+  });
+
   const resetFsControlsTimer = useCallback(() => {
     setFsControlsVisible(true);
     if (fsHideTimerRef.current !== null) {
@@ -932,16 +683,6 @@ export const SquirclePmpDeck: React.FC<TurntableDeckProps> = ({
     if (fsHideTimerRef.current !== null) {
       window.clearTimeout(fsHideTimerRef.current);
       fsHideTimerRef.current = null;
-    }
-    try {
-      const fsWin = fsIframeRef.current?.contentWindow;
-      if (fsWin) {
-        fsWin.postMessage(JSON.stringify({ event: 'command', func: 'mute', args: '' }), '*');
-        fsWin.postMessage(JSON.stringify({ event: 'command', func: 'setVolume', args: [0] }), '*');
-        fsWin.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo', args: '' }), '*');
-      }
-    } catch {
-      // ignore iframe errors
     }
 
     if (typeof document !== 'undefined' && document.fullscreenElement) {
@@ -1021,13 +762,13 @@ export const SquirclePmpDeck: React.FC<TurntableDeckProps> = ({
   );
   const animatedFrameUrl = useMemo(() => {
     if (activeFrames.length === 0) return resolvedArtworkUrl;
-    const frameIdx = Math.floor(currentTimeSec / 4) % activeFrames.length;
+    const frameIdx = Math.floor(tvBucketSec / 4) % activeFrames.length;
     const candidate = activeFrames[frameIdx];
     if (!candidate) return resolvedArtworkUrl;
     return typeof candidate === 'string'
       ? candidate
       : candidate.imageUrl || resolvedArtworkUrl;
-  }, [activeFrames, currentTimeSec, resolvedArtworkUrl]);
+  }, [activeFrames, tvBucketSec, resolvedArtworkUrl]);
 
   // Zune LCD Now Playing Phase 1 (12s Album Art Ken Burns) -> Phase 2 (Validated YouTube Screen-Grab Slideshow)
   const [validatedYoutubeGrabs, setValidatedYoutubeGrabs] = useState<string[]>([]);
@@ -1439,7 +1180,6 @@ export const SquirclePmpDeck: React.FC<TurntableDeckProps> = ({
       const chosenTrack = tracks[focusedTrackIndex] || tracks[0];
       if (chosenTrack) {
         onSelectTrack?.(chosenTrack.id);
-        ytPlayerRef.current?.triggerUserGesturePlay();
         setActiveScreen('now-playing');
       }
       return;
@@ -1454,9 +1194,6 @@ export const SquirclePmpDeck: React.FC<TurntableDeckProps> = ({
       return;
     }
 
-    if (!isPlaying) {
-      ytPlayerRef.current?.triggerUserGesturePlay();
-    }
     onTogglePlay();
   }, [
     activeScreen,
@@ -1677,17 +1414,19 @@ export const SquirclePmpDeck: React.FC<TurntableDeckProps> = ({
             )}
           </div>
 
-          {/* Persistent Live YouTube Player Mounted Above Backdrop Slideshow */}
-          {videoDisplayState.showVideoIframe && activeVideoId && (
-            <ZuneResilientYouTubePlayer
-              ref={ytPlayerRef}
-              primaryVideoId={activeVideoId}
-              alternateVideoIds={alternateVideoIds}
-              isPlaying={Boolean(isPlaying && !isDocumentHidden && !isVideoFullscreen)}
-              trackKey={track.id}
-              seekEvent={seekEvent}
-              onAllCandidatesFailed={() => setIframeUnavailable(true)}
-            />
+          {/* Persistent Global YouTube Video Slot Anchor */}
+          {videoDisplayState.showVideoIframe && activeVideoId && !isVideoFullscreen && (
+            <div
+              id="sq-video-viewport"
+              data-testid="sq-video-viewport"
+              data-youtube-video-id={activeVideoId}
+              className="pointer-events-none absolute inset-0 z-[2] overflow-hidden bg-transparent"
+            >
+              <div
+                ref={zuneVideoSlotRef}
+                className="pointer-events-none w-full h-full scale-[1.08]"
+              />
+            </div>
           )}
 
           {/* Compact Video / Art Toggle Button */}
@@ -2302,63 +2041,11 @@ export const SquirclePmpDeck: React.FC<TurntableDeckProps> = ({
                       </div>
                     </div>
 
-                    <div
-                      className="pointer-events-auto shrink-0 flex flex-col"
-                      style={{ margin: '1.8cqh 12cqw 3cqh 6.5cqw' }}
-                    >
-                      <div
-                        id="sq-progress-track"
-                        role="slider"
-                        aria-label="Track progress"
-                        aria-valuemin={0}
-                        aria-valuemax={Math.max(1, Math.round(safeDuration))}
-                        aria-valuenow={Math.round(currentTimeSec)}
-                        tabIndex={0}
-                        onPointerDown={handleProgressBarScrub}
-                        className="relative w-full py-[1.6cqh] flex items-center cursor-pointer touch-none"
-                      >
-                        <div
-                          className="relative w-full overflow-hidden"
-                          style={{
-                            height: '2px',
-                            backgroundColor: 'rgba(255, 255, 255, 0.28)',
-                          }}
-                        >
-                          <div
-                            className="h-full bg-white transition-[width] duration-150 ease-linear"
-                            style={{ width: `${progressPct}%` }}
-                          />
-                        </div>
-                      </div>
-
-                      <div
-                        className="flex justify-between items-baseline"
-                        style={{ marginTop: '0.5cqh' }}
-                      >
-                        <span
-                          id="sq-elapsed-numeral"
-                          className="font-light tabular-nums"
-                          style={{
-                            color: '#E2EBF4',
-                            fontSize: '3.6cqh',
-                            lineHeight: 1,
-                          }}
-                        >
-                          {elapsedDisplay}
-                        </span>
-                        <span
-                          id="sq-total-duration"
-                          className="font-light tabular-nums"
-                          style={{
-                            color: '#9BB0C4',
-                            fontSize: '3.6cqh',
-                            lineHeight: 1,
-                          }}
-                        >
-                          {totalDisplay}
-                        </span>
-                      </div>
-                    </div>
+                    <SquircleNowPlayingProgress
+                      safeDuration={safeDuration}
+                      isStandby={isStandby}
+                      onScrub={handleProgressBarScrub}
+                    />
                   </div>
                 </div>
               </section>
@@ -2818,9 +2505,6 @@ export const SquirclePmpDeck: React.FC<TurntableDeckProps> = ({
         onClick={() => {
           triggerButtonHaptic(lowPowerMode);
           retroAudio.triggerSquircleThip(true);
-          if (!isPlaying) {
-            ytPlayerRef.current?.triggerUserGesturePlay();
-          }
           onTogglePlay();
         }}
         className="sq-circle-btn absolute z-30 translate-x-1/2 -translate-y-1/2 rounded-full flex items-center justify-center cursor-pointer"
@@ -2888,91 +2572,64 @@ export const SquirclePmpDeck: React.FC<TurntableDeckProps> = ({
   const fullscreenVideoPortal =
     isVideoFullscreen && activeVideoId && typeof document !== 'undefined'
       ? createPortal(
-          <div
-            ref={fsOverlayRef}
-            id="sq-fullscreen-video-overlay"
-            data-testid="sq-fullscreen-video-overlay"
-            onMouseMove={resetFsControlsTimer}
-            onPointerMove={resetFsControlsTimer}
-            onDoubleClick={exitVideoFullscreen}
-            onPointerUp={(e) => {
-              resetFsControlsTimer();
-              if (e.pointerType !== 'mouse') {
-                const now = Date.now();
-                if (now - lastVideoTapMsRef.current <= 300) {
-                  lastVideoTapMsRef.current = 0;
-                  exitVideoFullscreen();
-                } else {
-                  lastVideoTapMsRef.current = now;
-                }
-              }
-            }}
-            className="fixed inset-0 z-[10005] w-screen h-[100dvh] bg-black flex items-center justify-center overflow-hidden select-none"
-          >
-            <iframe
-              ref={fsIframeRef}
-              title={`Fullscreen video for ${track.title}`}
-              src={`https://www.youtube.com/embed/${encodeURIComponent(
-                activeVideoId
-              )}?autoplay=1&mute=0&enablejsapi=1&controls=1&rel=0&playsinline=1&start=${Math.max(
-                0,
-                Math.floor(playbackClockStore.getCurrentTimeSec())
-              )}${
-                typeof window !== 'undefined'
-                  ? `&origin=${encodeURIComponent(window.location.origin)}&widget_referrer=${encodeURIComponent(
-                      window.location.href
-                    )}`
-                  : ''
-              }`}
-              onLoad={() => {
-                const win = fsIframeRef.current?.contentWindow;
-                if (!win) return;
-                try {
-                  win.postMessage(JSON.stringify({ event: 'command', func: 'unMute', args: '' }), '*');
-                  win.postMessage(
-                    JSON.stringify({ event: 'command', func: 'setVolume', args: [100] }),
-                    '*'
-                  );
-                  win.postMessage(
-                    JSON.stringify({ event: 'command', func: 'playVideo', args: '' }),
-                    '*'
-                  );
-                } catch {
-                  // ignore iframe errors
-                }
-              }}
-              className="w-full h-full border-0"
-              referrerPolicy="strict-origin-when-cross-origin"
-              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-              allowFullScreen
-            />
-
-            <button
-              type="button"
-              aria-label="Exit fullscreen video"
-              onClick={(e) => {
-                e.stopPropagation();
-                exitVideoFullscreen();
-              }}
-              style={{
-                opacity: fsControlsVisible ? 1 : 0,
-                pointerEvents: fsControlsVisible ? 'auto' : 'none',
-              }}
-              className="fixed top-[calc(env(safe-area-inset-top,0px)+14px)] right-4 z-[10010] w-9 h-9 rounded-full bg-black/75 border border-white/25 text-white flex items-center justify-center cursor-pointer transition-opacity duration-300 hover:bg-black"
+          <>
+            <div
+              ref={fsOverlayRef}
+              id="sq-fullscreen-video-overlay"
+              data-testid="sq-fullscreen-video-overlay"
+              className="fixed inset-0 z-[10002] w-screen h-[100dvh] bg-black flex items-center justify-center overflow-hidden select-none pointer-events-none"
             >
-              <X className="w-4 h-4" />
-            </button>
+              <div
+                ref={zuneVideoSlotRef}
+                className="w-full h-full pointer-events-none"
+              />
+            </div>
 
             <div
-              aria-hidden="true"
-              style={{
-                opacity: fsControlsVisible ? 0.85 : 0,
+              onMouseMove={resetFsControlsTimer}
+              onPointerMove={resetFsControlsTimer}
+              onDoubleClick={exitVideoFullscreen}
+              onPointerUp={(e) => {
+                resetFsControlsTimer();
+                if (e.pointerType !== 'mouse') {
+                  const now = Date.now();
+                  if (now - lastVideoTapMsRef.current <= 300) {
+                    lastVideoTapMsRef.current = 0;
+                    exitVideoFullscreen();
+                  } else {
+                    lastVideoTapMsRef.current = now;
+                  }
+                }
               }}
-              className="pointer-events-none fixed bottom-[calc(env(safe-area-inset-bottom,0px)+14px)] left-1/2 -translate-x-1/2 z-[10010] px-3 py-1 rounded-full bg-black/70 border border-white/15 text-[11px] text-white/85 transition-opacity duration-300"
+              className="fixed inset-0 z-[10006] select-none cursor-pointer"
             >
-              Double-tap or press Esc to exit fullscreen
+              <button
+                type="button"
+                aria-label="Exit fullscreen video"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  exitVideoFullscreen();
+                }}
+                style={{
+                  opacity: fsControlsVisible ? 1 : 0,
+                  pointerEvents: fsControlsVisible ? 'auto' : 'none',
+                }}
+                className="fixed top-[calc(env(safe-area-inset-top,0px)+14px)] right-4 z-[10010] w-9 h-9 rounded-full bg-black/75 border border-white/25 text-white flex items-center justify-center cursor-pointer transition-opacity duration-300 hover:bg-black"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              <div
+                aria-hidden="true"
+                style={{
+                  opacity: fsControlsVisible ? 0.85 : 0,
+                }}
+                className="pointer-events-none fixed bottom-[calc(env(safe-area-inset-bottom,0px)+14px)] left-1/2 -translate-x-1/2 z-[10010] px-3 py-1 rounded-full bg-black/70 border border-white/15 text-[11px] text-white/85 transition-opacity duration-300"
+              >
+                Double-tap or press Esc to exit fullscreen
+              </div>
             </div>
-          </div>,
+          </>,
           document.body
         )
       : null;
@@ -3099,7 +2756,6 @@ export const SquirclePmpDeck: React.FC<TurntableDeckProps> = ({
                           retroAudio.triggerSquircleThip(true);
                           triggerButtonHaptic(lowPowerMode);
                           onSelectTrack?.(item.id);
-                          ytPlayerRef.current?.triggerUserGesturePlay();
                           navigateToScreen('now-playing');
                         }}
                         style={{
@@ -3255,7 +2911,6 @@ export const SquirclePmpDeck: React.FC<TurntableDeckProps> = ({
                               retroAudio.triggerSquircleThip(true);
                               triggerButtonHaptic(lowPowerMode);
                               onSelectTrack?.(item.id);
-                              ytPlayerRef.current?.triggerUserGesturePlay();
                               navigateToScreen('now-playing');
                             }}
                             style={{

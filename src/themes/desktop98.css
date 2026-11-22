@@ -205,6 +205,16 @@
   }
 }
 
+[data-battery-saver="true"][data-theme="desktop-98"] .d98-marquee-strip {
+  animation: none !important;
+  transform: translate3d(0, 0, 0) !important;
+}
+
+[data-battery-saver="true"][data-theme="desktop-98"] .d98-window,
+[data-battery-saver="true"][data-theme="desktop-98"] .d98-beige-crt-shell {
+  box-shadow: none !important;
+}
+
 /* Mobile portrait height for stacked Main + EQ + Lyrics + Floating Art Viewer windows */
 @media (max-width: 767px) and (orientation: portrait) {
   [data-theme="desktop-98"] #turntable {

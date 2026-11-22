@@ -427,6 +427,8 @@ export type AuroraDancerPoseId =
   | 'spin-groove'
   | 'art-highfive';
 
+export type AuroraPixelDancerPose = AuroraDancerPoseId;
+
 export interface AuroraPixelDancerBeatState {
   pose: AuroraDancerPoseId;
   frameIndex: number;

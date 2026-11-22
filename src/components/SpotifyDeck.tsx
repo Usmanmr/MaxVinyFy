@@ -23,13 +23,129 @@ import {
 } from 'lucide-react';
 import {
   formatDuration,
-  buildCleanYouTubeEmbedUrl,
   type TrackItem,
 } from '../utils/playerLogic';
 import { usePlaybackSecond } from '../utils/playbackStore';
 import { useDoubleTapHideArt } from '../hooks/useDoubleTapHideArt';
 import { SyncedLyricsPanel } from './SyncedLyricsPanel';
-import type { TurntableDeckProps } from './TurntableDeck';
+import { useYouTubeVideoSlot } from './GlobalYouTubePortal';
+import { buildYouTubeCandidateQueue } from '../utils/youtubePlayer';
+import { useThemeAssets } from '../utils/themeStyleManager';
+import { useThemeLifecycleGuard } from '../utils/themeLifecycleGuard';
+import spotifyCss from '../themes/spotify.css?inline';
+import type { TurntableDeckProps } from '../types/deckProps';
+
+const SpotifyMobileMiniProgressBar = React.memo<{
+  durationSec: number;
+  isStandby: boolean;
+}>(({ durationSec, isStandby }) => {
+  const elapsedSec = usePlaybackSecond();
+  const progressPct = !isStandby && durationSec > 0 ? Math.max(0, Math.min(100, (elapsedSec / durationSec) * 100)) : 0;
+  return (
+    <div className="absolute left-2 right-2 bottom-0 h-[2px] bg-white/25 rounded-full overflow-hidden" aria-hidden="true">
+      <div
+        className="h-full bg-white transition-all duration-300"
+        style={{ width: `${progressPct}%` }}
+      />
+    </div>
+  );
+});
+
+const SpotifyDesktopProgressBar = React.memo<{
+  durationSec: number;
+  isStandby: boolean;
+  prefersReducedMotion?: boolean;
+  onSeek: (targetSec: number) => void;
+}>(({ durationSec, isStandby, prefersReducedMotion, onSeek }) => {
+  const elapsedSec = usePlaybackSecond();
+  const scrubberRef = useRef<HTMLDivElement | null>(null);
+  const progressPct =
+    durationSec > 0 ? Math.max(0, Math.min(100, (elapsedSec / durationSec) * 100)) : 0;
+
+  const seekFromClientX = (clientX: number) => {
+    const barEl = scrubberRef.current;
+    if (!barEl || durationSec <= 0 || isStandby) return;
+    const rect = barEl.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    onSeek(Math.round(ratio * durationSec));
+  };
+
+  return (
+    <div className="w-full max-w-[520px] flex items-center gap-2">
+      <span className="text-[11px] text-[#B3B3B3] tabular-nums w-8 text-right shrink-0">
+        {formatDuration(elapsedSec)}
+      </span>
+      <div
+        ref={scrubberRef}
+        onClick={(e) => seekFromClientX(e.clientX)}
+        className="sp-scrubber-group relative flex-1 h-4 flex items-center cursor-pointer"
+      >
+        <div className="w-full h-[4px] bg-[#4D4D4D] rounded-full overflow-hidden">
+          <div
+            className="sp-scrubber-fill h-full bg-white rounded-full transition-[width] duration-150"
+            style={{
+              width: `${progressPct}%`,
+              transition: prefersReducedMotion ? 'none' : undefined,
+            }}
+          />
+        </div>
+        <span
+          style={{ left: `calc(${progressPct}% - 6px)` }}
+          className="sp-scrubber-thumb opacity-0 transition-opacity absolute w-3 h-3 rounded-full bg-white shadow pointer-events-none"
+        />
+      </div>
+      <span className="text-[11px] text-[#B3B3B3] tabular-nums w-8 shrink-0">
+        {formatDuration(durationSec)}
+      </span>
+    </div>
+  );
+});
+
+const SpotifyMobileProgressBar = React.memo<{
+  durationSec: number;
+  isStandby: boolean;
+  onSeek: (targetSec: number) => void;
+}>(({ durationSec, isStandby, onSeek }) => {
+  const elapsedSec = usePlaybackSecond();
+  const sheetScrubberRef = useRef<HTMLDivElement | null>(null);
+  const progressPct =
+    durationSec > 0 ? Math.max(0, Math.min(100, (elapsedSec / durationSec) * 100)) : 0;
+
+  const seekFromClientX = (clientX: number) => {
+    const barEl = sheetScrubberRef.current;
+    if (!barEl || durationSec <= 0 || isStandby) return;
+    const rect = barEl.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    onSeek(Math.round(ratio * durationSec));
+  };
+
+  return (
+    <div className="space-y-1.5">
+      <div
+        ref={sheetScrubberRef}
+        onClick={(e) => seekFromClientX(e.clientX)}
+        className="sp-scrubber-group relative h-5 flex items-center cursor-pointer"
+      >
+        <div className="w-full h-[4px] bg-white/25 rounded-full overflow-hidden">
+          <div
+            className="sp-scrubber-fill h-full bg-white rounded-full"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+        <span
+          style={{ left: `calc(${progressPct}% - 6px)` }}
+          className="sp-scrubber-thumb absolute w-3 h-3 rounded-full bg-white shadow"
+        />
+      </div>
+      <div className="flex items-center justify-between text-[11px] font-medium text-[#B3B3B3] tabular-nums">
+        <span>{formatDuration(elapsedSec)}</span>
+        <span>{formatDuration(durationSec)}</span>
+      </div>
+    </div>
+  );
+});
 
 const SPOTIFY_LIKED_STORAGE_KEY = 'maxyoutify_spotify_liked_tracks_v1';
 
@@ -96,8 +212,10 @@ export const SpotifyDeck: React.FC<TurntableDeckProps> = React.memo(
     onOpenSpotifyModal,
     onResolvedTrackMetadata,
   }) => {
+    useThemeAssets('spotify', spotifyCss);
+    useThemeLifecycleGuard('spotify', '[data-theme="spotify"]');
+
     const { doubleTapHideArtBind } = useDoubleTapHideArt(onToggleHideBoxArt);
-    const elapsedSec = usePlaybackSecond();
     const isStandby = track.id === 'standby-empty' || track.durationSec <= 0;
 
     const [navTab, setNavTab] = useState<SpotifyNavTab>('home');
@@ -109,12 +227,26 @@ export const SpotifyDeck: React.FC<TurntableDeckProps> = React.memo(
     const [resolvedVideoId, setResolvedVideoId] = useState<string>(track.youtubeVideoId || '');
     const [preMuteVolume, setPreMuteVolume] = useState<number>(0.8);
 
-    const scrubberRef = useRef<HTMLDivElement | null>(null);
     const volBarRef = useRef<HTMLDivElement | null>(null);
-    const sheetScrubberRef = useRef<HTMLDivElement | null>(null);
     const videoCacheRef = useRef<Map<string, string>>(new Map());
     const trackIdRef = useRef(track.id);
     trackIdRef.current = track.id;
+
+    const canvasQueue = useMemo(
+      () => buildYouTubeCandidateQueue(resolvedVideoId || track.youtubeVideoId),
+      [resolvedVideoId, track.youtubeVideoId]
+    );
+    const spotifyCanvasSlotRef = useYouTubeVideoSlot({
+      enabled: mainPanel === 'canvas' && !isStandby && canvasQueue.length > 0,
+      candidateQueue: canvasQueue,
+      isVisible: mainPanel === 'canvas' && !isStandby && canvasQueue.length > 0,
+      isPlaying,
+      muted: true,
+      volumePct: 0,
+      borderRadius: '10px',
+      zIndex: 12,
+      trackTitle: track.title,
+    });
 
     const [isMobilePortrait, setIsMobilePortrait] = useState<boolean>(() => {
       if (viewportLayout === 'mobile-portrait') return true;
@@ -228,23 +360,8 @@ export const SpotifyDeck: React.FC<TurntableDeckProps> = React.memo(
       [themePalette?.primaryHex]
     );
 
-    const progressPct =
-      track.durationSec > 0
-        ? Math.max(0, Math.min(100, (elapsedSec / track.durationSec) * 100))
-        : 0;
     const clampedVol = Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 0.8;
     const isActiveLiked = likedIds.includes(track.id);
-
-    const seekFromBarEvent = useCallback(
-      (clientX: number, barEl: HTMLDivElement | null) => {
-        if (!barEl || track.durationSec <= 0 || isStandby) return;
-        const rect = barEl.getBoundingClientRect();
-        if (rect.width <= 0) return;
-        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-        onSeek(Math.round(ratio * track.durationSec));
-      },
-      [track.durationSec, isStandby, onSeek]
-    );
 
     const volumeFromBarEvent = useCallback(
       (clientX: number, barEl: HTMLDivElement | null) => {
@@ -669,12 +786,7 @@ export const SpotifyDeck: React.FC<TurntableDeckProps> = React.memo(
                 {isPlaying ? <Pause className="w-5 h-5 fill-current" /> : <Play className="w-5 h-5 fill-current" />}
               </button>
               {/* Razor-thin 2px bottom progress rim */}
-              <div className="absolute left-2 right-2 bottom-0 h-[2px] bg-white/25 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-white"
-                  style={{ width: `${progressPct}%` }}
-                />
-              </div>
+              <SpotifyMobileMiniProgressBar durationSec={track.durationSec} isStandby={isStandby} />
             </div>
           </div>
 
@@ -813,28 +925,11 @@ export const SpotifyDeck: React.FC<TurntableDeckProps> = React.memo(
                 </div>
 
                 {/* Scrubber */}
-                <div>
-                  <div
-                    ref={sheetScrubberRef}
-                    onClick={(e) => seekFromBarEvent(e.clientX, sheetScrubberRef.current)}
-                    className="sp-scrubber-group relative h-5 flex items-center cursor-pointer"
-                  >
-                    <div className="w-full h-[4px] bg-white/25 rounded-full overflow-hidden">
-                      <div
-                        className="sp-scrubber-fill h-full bg-white rounded-full"
-                        style={{ width: `${progressPct}%` }}
-                      />
-                    </div>
-                    <span
-                      style={{ left: `calc(${progressPct}% - 6px)` }}
-                      className="sp-scrubber-thumb absolute w-3 h-3 rounded-full bg-white shadow"
-                    />
-                  </div>
-                  <div className="flex items-center justify-between text-[11px] font-medium text-[#B3B3B3] tabular-nums">
-                    <span>{formatDuration(elapsedSec)}</span>
-                    <span>{formatDuration(track.durationSec)}</span>
-                  </div>
-                </div>
+                <SpotifyMobileProgressBar
+                  durationSec={track.durationSec}
+                  isStandby={isStandby}
+                  onSeek={onSeek}
+                />
 
                 {/* Transport */}
                 <div className="flex items-center justify-between px-1">
@@ -1185,19 +1280,10 @@ export const SpotifyDeck: React.FC<TurntableDeckProps> = React.memo(
                   </div>
                   <div className="w-full aspect-video rounded-[10px] overflow-hidden bg-black border border-[#282828] shadow-[0_16px_42px_rgba(0,0,0,0.65)] relative flex items-center justify-center">
                     {!isStandby && resolvedVideoId ? (
-                      <iframe
-                        key={`${track.id}-${resolvedVideoId}`}
-                        title={`Spotify Video Canvas - ${track.title}`}
-                        src={buildCleanYouTubeEmbedUrl(
-                          resolvedVideoId,
-                          isPlaying,
-                          Math.floor(elapsedSec),
-                          windowOrigin,
-                          true
-                        )}
-                        referrerPolicy="strict-origin-when-cross-origin"
-                        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                        className="w-full h-full border-0"
+                      <div
+                        ref={spotifyCanvasSlotRef}
+                        id="sp-canvas-video-slot"
+                        className="w-full h-full pointer-events-none"
                       />
                     ) : !hideBoxArt && track.artworkUrl ? (
                       <img
@@ -1539,33 +1625,12 @@ export const SpotifyDeck: React.FC<TurntableDeckProps> = React.memo(
               </button>
             </div>
 
-            <div className="w-full max-w-[520px] flex items-center gap-2">
-              <span className="text-[11px] text-[#B3B3B3] tabular-nums w-8 text-right shrink-0">
-                {formatDuration(elapsedSec)}
-              </span>
-              <div
-                ref={scrubberRef}
-                onClick={(e) => seekFromBarEvent(e.clientX, scrubberRef.current)}
-                className="sp-scrubber-group relative flex-1 h-4 flex items-center cursor-pointer"
-              >
-                <div className="w-full h-[4px] bg-[#4D4D4D] rounded-full overflow-hidden">
-                  <div
-                    className="sp-scrubber-fill h-full bg-white rounded-full transition-[width] duration-150"
-                    style={{
-                      width: `${progressPct}%`,
-                      transition: prefersReducedMotion ? 'none' : undefined,
-                    }}
-                  />
-                </div>
-                <span
-                  style={{ left: `calc(${progressPct}% - 6px)` }}
-                  className="sp-scrubber-thumb opacity-0 transition-opacity absolute w-3 h-3 rounded-full bg-white shadow pointer-events-none"
-                />
-              </div>
-              <span className="text-[11px] text-[#B3B3B3] tabular-nums w-8 shrink-0">
-                {formatDuration(track.durationSec)}
-              </span>
-            </div>
+            <SpotifyDesktopProgressBar
+              durationSec={track.durationSec}
+              isStandby={isStandby}
+              prefersReducedMotion={prefersReducedMotion}
+              onSeek={onSeek}
+            />
           </div>
 
           {/* Right: Lyrics, Video/Canvas, Volume */}

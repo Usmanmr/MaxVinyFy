@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import {
   Play,
   Pause,
@@ -12,6 +12,9 @@ import {
 } from 'lucide-react';
 import type { TrackItem } from '../../utils/playerLogic';
 import type { DoubleTapHideArtBindings } from '../../hooks/useDoubleTapHideArt';
+import { usePlaybackSecond } from '../../utils/playbackStore';
+import { sharedAnimationClock } from '../../utils/animationClock';
+import { WinampAnalyzerCanvas } from './WinampAnalyzerCanvas';
 import {
   WINAMP_EQ_BAND_LABELS,
   WINAMP_EQ_PRESETS,
@@ -23,6 +26,95 @@ import {
   buildWinampMarqueeText,
   sumPlaylistDurationSec,
 } from '../../utils/pcWinampLogic';
+
+/* ============================================================================
+   Leaf Playback-Second Subcomponents (Isolate 1Hz re-renders from heavy UI)
+   ============================================================================ */
+
+const WinampMainLcdTimerButton = React.memo<{
+  isPlaying: boolean;
+  isStandby: boolean;
+  poweredOff: boolean;
+  compact: boolean;
+  durationSec: number;
+  remainingTimeMode: boolean;
+  onToggleRemaining: () => void;
+}>(({ isPlaying, isStandby, poweredOff, compact, durationSec, remainingTimeMode, onToggleRemaining }) => {
+  const elapsedSec = usePlaybackSecond();
+  return (
+    <button
+      type="button"
+      onClick={onToggleRemaining}
+      title="Click to toggle elapsed/remaining time"
+      className={`bg-[#000000] border border-[#0D0E17] ${
+        compact ? 'px-1 py-[1px]' : 'px-1.5 py-[2px]'
+      } flex items-center justify-between gap-1 cursor-pointer`}
+    >
+      <span
+        style={{ color: poweredOff ? '#144214' : '#00FF00' }}
+        className="font-mono text-[7.5px] leading-none"
+      >
+        {poweredOff ? '■' : isPlaying ? '▶' : isStandby ? '■' : '❚❚'}
+      </span>
+      <span
+        style={{ color: poweredOff ? '#144214' : '#00FF00' }}
+        className={`font-mono ${
+          compact ? 'text-[10px]' : 'text-[12px]'
+        } font-bold leading-none tabular-nums tracking-wider`}
+      >
+        {formatWinampLcdTime(elapsedSec, remainingTimeMode, durationSec)}
+      </span>
+    </button>
+  );
+});
+WinampMainLcdTimerButton.displayName = 'WinampMainLcdTimerButton';
+
+const WinampMainSeekBar = React.memo<{
+  durationSec: number;
+  isStandby: boolean;
+  onSeek: (targetSec: number) => void;
+}>(({ durationSec, isStandby, onSeek }) => {
+  const elapsedSec = usePlaybackSecond();
+  const progressPct =
+    durationSec > 0 ? Math.max(0, Math.min(100, (elapsedSec / durationSec) * 100)) : 0;
+
+  return (
+    <input
+      type="range"
+      aria-label="Docked Winamp Seek"
+      min={0}
+      max={Math.max(1, durationSec)}
+      value={Math.min(durationSec, Math.floor(elapsedSec))}
+      disabled={isStandby || durationSec <= 0}
+      onChange={(e) => onSeek(Number(e.target.value))}
+      style={{
+        background: `linear-gradient(90deg, #E6C245 ${progressPct}%, #08090D ${progressPct}%)`,
+      }}
+      className="w-full h-[4px] accent-[#E6C245] cursor-pointer"
+    />
+  );
+});
+WinampMainSeekBar.displayName = 'WinampMainSeekBar';
+
+const WinampCompactLcdTimer = React.memo(() => {
+  const elapsedSec = usePlaybackSecond();
+  return (
+    <div className="bg-[#000000] border border-[#0D0E17] px-1.5 py-[3px] font-mono text-[9.5px] font-bold text-[#00FF00] tabular-nums shrink-0 leading-none">
+      {formatWinampLcdTime(elapsedSec)}
+    </div>
+  );
+});
+WinampCompactLcdTimer.displayName = 'WinampCompactLcdTimer';
+
+const WinampLibraryTimeBox = React.memo<{ totalSec: number }>(({ totalSec }) => {
+  const elapsedSec = usePlaybackSecond();
+  return (
+    <div className="bg-[#000000] border border-[#0D0E17] px-1.5 py-[2px] font-mono text-[9px] text-[#00FF00] tabular-nums shrink-0">
+      {formatWinampLcdTime(elapsedSec)} / {formatWinampLcdTime(totalSec)}
+    </div>
+  );
+});
+WinampLibraryTimeBox.displayName = 'WinampLibraryTimeBox';
 
 /* ============================================================================
    Top Mini Bar: THINGER (Classic Winamp Micro Utility Dock)
@@ -44,7 +136,7 @@ interface WinampThingerModuleProps {
   onOpenMediaPlayer?: () => void;
 }
 
-export const WinampThingerModule: React.FC<WinampThingerModuleProps> = ({
+export const WinampThingerModule: React.FC<WinampThingerModuleProps> = React.memo(({
   isPlaying,
   compact = false,
   poweredOff = false,
@@ -160,7 +252,8 @@ export const WinampThingerModule: React.FC<WinampThingerModuleProps> = ({
       </button>
     </div>
   </section>
-);
+));
+WinampThingerModule.displayName = 'WinampThingerModule';
 
 /* ============================================================================
    Upper-Left Window: WINAMP Main Deck (O A I D V, 320 kbps, EQ/PL, Transport)
@@ -171,12 +264,9 @@ interface WinampMainDeckModuleProps {
   trackIndex: number;
   isPlaying: boolean;
   isStandby: boolean;
-  elapsedSec: number;
   volume: number;
   repeatOne: boolean;
   shuffleEnabled: boolean;
-  spectrumBars: number[];
-  waveformSamples: number[];
   compact?: boolean;
   poweredOff?: boolean;
   eqVisible?: boolean;
@@ -196,17 +286,14 @@ interface WinampMainDeckModuleProps {
 
 const WINAMP_OAIDV_LETTERS = ['O', 'A', 'I', 'D', 'V'] as const;
 
-export const WinampMainDeckModule: React.FC<WinampMainDeckModuleProps> = ({
+export const WinampMainDeckModule: React.FC<WinampMainDeckModuleProps> = React.memo(({
   track,
   trackIndex,
   isPlaying,
   isStandby,
-  elapsedSec,
   volume,
   repeatOne,
   shuffleEnabled,
-  spectrumBars,
-  waveformSamples,
   compact = false,
   poweredOff = false,
   eqVisible = true,
@@ -229,10 +316,9 @@ export const WinampMainDeckModule: React.FC<WinampMainDeckModuleProps> = ({
   const [oaidvActive, setOaidvActive] = useState<'O' | 'A' | 'I' | 'D' | 'V'>('A');
 
   const marqueeText = buildWinampMarqueeText(track, trackIndex);
-  const progressPct =
-    track.durationSec > 0
-      ? Math.max(0, Math.min(100, (elapsedSec / track.durationSec) * 100))
-      : 0;
+  const handleToggleRemaining = useCallback(() => {
+    setRemainingTimeMode((r) => !r);
+  }, []);
 
   return (
     <section
@@ -287,29 +373,15 @@ export const WinampMainDeckModule: React.FC<WinampMainDeckModuleProps> = ({
           </div>
 
           <div className="flex flex-col justify-between gap-[2px]">
-            <button
-              type="button"
-              onClick={() => setRemainingTimeMode((r) => !r)}
-              title="Click to toggle elapsed/remaining time"
-              className={`bg-[#000000] border border-[#0D0E17] ${
-                compact ? 'px-1 py-[1px]' : 'px-1.5 py-[2px]'
-              } flex items-center justify-between gap-1 cursor-pointer`}
-            >
-              <span
-                style={{ color: poweredOff ? '#144214' : '#00FF00' }}
-                className="font-mono text-[7.5px] leading-none"
-              >
-                {poweredOff ? '■' : isPlaying ? '▶' : isStandby ? '■' : '❚❚'}
-              </span>
-              <span
-                style={{ color: poweredOff ? '#144214' : '#00FF00' }}
-                className={`font-mono ${
-                  compact ? 'text-[10px]' : 'text-[12px]'
-                } font-bold leading-none tabular-nums tracking-wider`}
-              >
-                {formatWinampLcdTime(elapsedSec, remainingTimeMode, track.durationSec)}
-              </span>
-            </button>
+            <WinampMainLcdTimerButton
+              isPlaying={isPlaying}
+              isStandby={isStandby}
+              poweredOff={poweredOff}
+              compact={compact}
+              durationSec={track.durationSec}
+              remainingTimeMode={remainingTimeMode}
+              onToggleRemaining={handleToggleRemaining}
+            />
 
             <button
               type="button"
@@ -319,43 +391,16 @@ export const WinampMainDeckModule: React.FC<WinampMainDeckModuleProps> = ({
               title="Click to toggle Spectrum / Oscilloscope"
               className={`${
                 compact ? 'w-[62px] h-[14px]' : 'w-[74px] h-[19px]'
-              } bg-[#000000] border border-[#0D0E17] px-[2px] py-[2px] flex items-end justify-between gap-[1px] cursor-pointer overflow-hidden`}
+              } bg-[#000000] border border-[#0D0E17] px-[2px] py-[2px] flex items-end justify-between cursor-pointer overflow-hidden`}
             >
-              {analyzerMode === 'spectrum' ? (
-                spectrumBars.slice(0, 19).map((val, idx) => {
-                  const barPct = Math.max(8, Math.round(val * 100));
-                  return (
-                    <span key={idx} className="relative flex-1 h-full flex items-end">
-                      <span
-                        style={{
-                          height: `${barPct}%`,
-                          background:
-                            'linear-gradient(to top, #00FF00 0%, #FFFF00 55%, #FF8000 80%, #FF0000 100%)',
-                        }}
-                        className="w-full block relative"
-                      >
-                        <span className="absolute -top-[1px] left-0 right-0 h-[1px] bg-white/90" />
-                      </span>
-                    </span>
-                  );
-                })
-              ) : (
-                <svg viewBox="0 0 76 18" className="w-full h-full">
-                  <polyline
-                    fill="none"
-                    stroke="#00FF00"
-                    strokeWidth="1.2"
-                    points={waveformSamples
-                      .slice(0, 38)
-                      .map((s, i) => {
-                        const x = (i / 37) * 76;
-                        const y = 9 - s * 7.5;
-                        return `${x.toFixed(1)},${y.toFixed(1)}`;
-                      })
-                      .join(' ')}
-                  />
-                </svg>
-              )}
+              <WinampAnalyzerCanvas
+                mode={analyzerMode}
+                isPlaying={isPlaying && !poweredOff}
+                isStandby={isStandby}
+                width={compact ? 58 : 70}
+                height={compact ? 10 : 15}
+                barCount={19}
+              />
             </button>
           </div>
         </div>
@@ -458,18 +503,10 @@ export const WinampMainDeckModule: React.FC<WinampMainDeckModuleProps> = ({
 
       {/* Seek Scrubber Bar */}
       <div className={`${compact ? 'mb-[2px]' : 'mb-[4px]'} flex items-center`}>
-        <input
-          type="range"
-          aria-label="Docked Winamp Seek"
-          min={0}
-          max={Math.max(1, track.durationSec)}
-          value={Math.min(track.durationSec, Math.floor(elapsedSec))}
-          disabled={isStandby || track.durationSec <= 0}
-          onChange={(e) => onSeek(Number(e.target.value))}
-          style={{
-            background: `linear-gradient(90deg, #E6C245 ${progressPct}%, #08090D ${progressPct}%)`,
-          }}
-          className="w-full h-[4px] accent-[#E6C245] cursor-pointer"
+        <WinampMainSeekBar
+          durationSec={track.durationSec}
+          isStandby={isStandby}
+          onSeek={onSeek}
         />
       </div>
 
@@ -551,7 +588,8 @@ export const WinampMainDeckModule: React.FC<WinampMainDeckModuleProps> = ({
       </div>
     </section>
   );
-};
+});
+WinampMainDeckModule.displayName = 'WinampMainDeckModule';
 
 /* ============================================================================
    Middle-Left Window: WINAMP EQUALIZER (+12/0/-12 db, Golden Spline, 10 Bands)
@@ -560,17 +598,19 @@ export const WinampMainDeckModule: React.FC<WinampMainDeckModuleProps> = ({
 interface VerticalFaderProps {
   label: string;
   dbValue: number;
-  liveEnergy01: number;
   onChangeDb: (nextDb: number) => void;
   compact?: boolean;
+  registerSlotRef?: (el: HTMLDivElement | null) => void;
+  registerGlowRef?: (el: HTMLDivElement | null) => void;
 }
 
-const WinampEqVerticalFader: React.FC<VerticalFaderProps> = ({
+const WinampEqVerticalFader: React.FC<VerticalFaderProps> = React.memo(({
   label,
   dbValue,
-  liveEnergy01,
   onChangeDb,
   compact = false,
+  registerSlotRef,
+  registerGlowRef,
 }) => {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const norm = dbToNormalized01(dbValue);
@@ -624,23 +664,27 @@ const WinampEqVerticalFader: React.FC<VerticalFaderProps> = ({
       >
         {/* Classic Red -> Yellow -> Green Track Slot */}
         <div
+          ref={registerSlotRef}
           aria-hidden="true"
           style={{
             background: 'linear-gradient(to bottom, #D62828 0%, #E6C245 48%, #00C83C 100%)',
-            opacity: 0.45 + liveEnergy01 * 0.45,
+            opacity: 0.45,
           }}
           className="w-[3px] h-[88%] rounded-full"
         />
 
-        {/* Subtle Live Audio-Reactive Center Glow */}
+        {/* Subtle Live Audio-Reactive Center Glow (GPU-composited scaleY via sharedAnimationClock) */}
         <div
+          ref={registerGlowRef}
           aria-hidden="true"
           style={{
-            height: `${Math.max(8, Math.round(liveEnergy01 * 92))}%`,
+            height: '92%',
             backgroundColor: trackColor,
-            opacity: liveEnergy01 > 0.05 ? 0.55 : 0,
+            opacity: 0,
+            transform: 'scaleY(0.08)',
+            transformOrigin: 'bottom',
           }}
-          className="absolute bottom-[4%] w-[4px] rounded-full pointer-events-none transition-[height] duration-75"
+          className="absolute bottom-[4%] w-[4px] rounded-full pointer-events-none"
         />
 
         {/* Metallic Slotted Winamp Thumb */}
@@ -658,14 +702,15 @@ const WinampEqVerticalFader: React.FC<VerticalFaderProps> = ({
       </span>
     </div>
   );
-};
+});
+WinampEqVerticalFader.displayName = 'WinampEqVerticalFader';
 
 interface WinampEqualizerModuleProps {
   eqEnabled: boolean;
   eqAuto: boolean;
   preampDb: number;
   bandsDb: number[];
-  spectrumBars: number[];
+  isPlaying: boolean;
   compact?: boolean;
   poweredOff?: boolean;
   className?: string;
@@ -676,12 +721,12 @@ interface WinampEqualizerModuleProps {
   onApplyPreset: (preampDb: number, bandsDb: number[]) => void;
 }
 
-export const WinampEqualizerModule: React.FC<WinampEqualizerModuleProps> = ({
+export const WinampEqualizerModule: React.FC<WinampEqualizerModuleProps> = React.memo(({
   eqEnabled,
   eqAuto,
   preampDb,
   bandsDb,
-  spectrumBars,
+  isPlaying,
   compact = false,
   poweredOff = false,
   className = '',
@@ -692,13 +737,66 @@ export const WinampEqualizerModule: React.FC<WinampEqualizerModuleProps> = ({
   onApplyPreset,
 }) => {
   const [presetsOpen, setPresetsOpen] = useState(false);
+  const slotRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const glowRefs = useRef<Array<HTMLDivElement | null>>([]);
+
   const svgHeight = compact ? 13 : 18;
-  const { linePoints, areaPoints } = computeWinampEqSplinePath(
-    preampDb,
-    bandsDb,
-    114,
-    svgHeight
+  const { linePoints, areaPoints } = useMemo(
+    () => computeWinampEqSplinePath(preampDb, bandsDb, 114, svgHeight),
+    [preampDb, bandsDb, svgHeight]
   );
+
+  // Drive live fader glow bars cleanly through singleton sharedAnimationClock without React re-renders
+  useEffect(() => {
+    const resetMeters = () => {
+      for (let i = 0; i < 11; i++) {
+        const slot = slotRefs.current[i];
+        const glow = glowRefs.current[i];
+        if (slot) slot.style.opacity = '0.45';
+        if (glow) {
+          glow.style.opacity = '0';
+          glow.style.transform = 'scaleY(0.08)';
+        }
+      }
+    };
+
+    if (!isPlaying || poweredOff) {
+      resetMeters();
+      return;
+    }
+
+    const unsubscribe = sharedAnimationClock.subscribe((frame) => {
+      if (frame.isIdleReset) {
+        resetMeters();
+        return;
+      }
+      const preVal = frame.spectrum[0] ?? 0;
+      const preSlot = slotRefs.current[0];
+      const preGlow = glowRefs.current[0];
+      if (preSlot) preSlot.style.opacity = (0.45 + preVal * 0.45).toFixed(2);
+      if (preGlow) {
+        preGlow.style.opacity = preVal > 0.05 ? '0.55' : '0';
+        preGlow.style.transform = `scaleY(${Math.max(0.08, preVal).toFixed(3)})`;
+      }
+
+      for (let idx = 0; idx < 10; idx++) {
+        const specIdx = Math.min(frame.spectrum.length - 1, Math.floor(idx * 1.8));
+        const val = eqEnabled ? (frame.spectrum[specIdx] ?? 0) : 0;
+        const slot = slotRefs.current[idx + 1];
+        const glow = glowRefs.current[idx + 1];
+        if (slot) slot.style.opacity = (0.45 + val * 0.45).toFixed(2);
+        if (glow) {
+          glow.style.opacity = val > 0.05 ? '0.55' : '0';
+          glow.style.transform = `scaleY(${Math.max(0.08, val).toFixed(3)})`;
+        }
+      }
+    });
+
+    return () => {
+      unsubscribe();
+      resetMeters();
+    };
+  }, [isPlaying, poweredOff, eqEnabled]);
 
   return (
     <section
@@ -842,31 +940,39 @@ export const WinampEqualizerModule: React.FC<WinampEqualizerModuleProps> = ({
           <WinampEqVerticalFader
             label="PRE"
             dbValue={preampDb}
-            liveEnergy01={spectrumBars[0] || 0}
             onChangeDb={onChangePreampDb}
             compact={compact}
+            registerSlotRef={(el) => {
+              slotRefs.current[0] = el;
+            }}
+            registerGlowRef={(el) => {
+              glowRefs.current[0] = el;
+            }}
           />
         </div>
 
         <div className="flex-1 min-w-0 flex items-end justify-between gap-[1px]">
-          {WINAMP_EQ_BAND_LABELS.map((bandLabel, idx) => {
-            const specIdx = Math.min(spectrumBars.length - 1, Math.floor(idx * 1.8));
-            return (
-              <WinampEqVerticalFader
-                key={bandLabel}
-                label={bandLabel}
-                dbValue={bandsDb[idx] ?? 0}
-                liveEnergy01={eqEnabled ? spectrumBars[specIdx] || 0 : 0}
-                onChangeDb={(nextDb) => onChangeBandDb(idx, nextDb)}
-                compact={compact}
-              />
-            );
-          })}
+          {WINAMP_EQ_BAND_LABELS.map((bandLabel, idx) => (
+            <WinampEqVerticalFader
+              key={bandLabel}
+              label={bandLabel}
+              dbValue={bandsDb[idx] ?? 0}
+              onChangeDb={(nextDb) => onChangeBandDb(idx, nextDb)}
+              compact={compact}
+              registerSlotRef={(el) => {
+                slotRefs.current[idx + 1] = el;
+              }}
+              registerGlowRef={(el) => {
+                glowRefs.current[idx + 1] = el;
+              }}
+            />
+          ))}
         </div>
       </div>
     </section>
   );
-};
+});
+WinampEqualizerModule.displayName = 'WinampEqualizerModule';
 
 /* ============================================================================
    Upper-Right Window: Winamp ALBUM ART Window (Part 1 Double-Click/Tap to Hide)
@@ -882,7 +988,7 @@ interface WinampAlbumArtModuleProps {
   doubleTapHideArtBind: DoubleTapHideArtBindings;
 }
 
-export const WinampAlbumArtModule: React.FC<WinampAlbumArtModuleProps> = ({
+export const WinampAlbumArtModule: React.FC<WinampAlbumArtModuleProps> = React.memo(({
   artworkUrl,
   trackTitle,
   hideBoxArt,
@@ -943,7 +1049,8 @@ export const WinampAlbumArtModule: React.FC<WinampAlbumArtModuleProps> = ({
       </div>
     </div>
   </section>
-);
+));
+WinampAlbumArtModule.displayName = 'WinampAlbumArtModule';
 
 /* ============================================================================
    Mobile Vertical Transport Bar (Thumb-Sized >= 42px Controls per Part 5.4)
@@ -952,9 +1059,7 @@ export const WinampAlbumArtModule: React.FC<WinampAlbumArtModuleProps> = ({
 interface WinampCompactTransportBarProps {
   isPlaying: boolean;
   isStandby: boolean;
-  elapsedSec: number;
   eqEnabled: boolean;
-  spectrumBars: number[];
   onTogglePlay: () => void;
   onStop: () => void;
   onPrevious: () => void;
@@ -962,12 +1067,10 @@ interface WinampCompactTransportBarProps {
   onToggleEqEnabled: () => void;
 }
 
-export const WinampCompactTransportBar: React.FC<WinampCompactTransportBarProps> = ({
+export const WinampCompactTransportBar: React.FC<WinampCompactTransportBarProps> = React.memo(({
   isPlaying,
   isStandby,
-  elapsedSec,
   eqEnabled,
-  spectrumBars,
   onTogglePlay,
   onStop,
   onPrevious,
@@ -1021,26 +1124,17 @@ export const WinampCompactTransportBar: React.FC<WinampCompactTransportBarProps>
       </button>
     </div>
 
-    {/* Right: Live Spectrum Visualizer + EQ Pill + LCD Timer */}
+    {/* Right: Live Spectrum Visualizer Canvas + EQ Pill + LCD Timer */}
     <div className="flex-1 min-w-0 flex items-center gap-1.5">
-      <div className="flex-1 min-w-[32px] h-[36px] bg-[#000000] border border-[#0D0F14] px-1 py-[3px] flex items-end justify-between gap-[1px] overflow-hidden">
-        {spectrumBars.slice(0, 12).map((val, idx) => {
-          const barPct = isPlaying && !isStandby ? Math.max(10, Math.round(val * 100)) : 8;
-          return (
-            <span key={idx} className="relative flex-1 h-full flex items-end">
-              <span
-                style={{
-                  height: `${barPct}%`,
-                  background:
-                    'linear-gradient(to top, #00FF00 0%, #FFFF00 55%, #FF8000 82%, #FF0000 100%)',
-                }}
-                className="w-full block relative"
-              >
-                <span className="absolute -top-[1px] left-0 right-0 h-[1px] bg-white/85" />
-              </span>
-            </span>
-          );
-        })}
+      <div className="flex-1 min-w-[32px] h-[36px] bg-[#000000] border border-[#0D0F14] px-1 py-[3px] flex items-end justify-between overflow-hidden">
+        <WinampAnalyzerCanvas
+          mode="spectrum"
+          isPlaying={isPlaying}
+          isStandby={isStandby}
+          width={84}
+          height={28}
+          barCount={12}
+        />
       </div>
 
       <button
@@ -1058,22 +1152,52 @@ export const WinampCompactTransportBar: React.FC<WinampCompactTransportBarProps>
         <span className={eqEnabled ? 'text-[#00FF00]' : 'text-[#8C91A6]'}>EQ</span>
       </button>
 
-      <div className="bg-[#000000] border border-[#0D0E17] px-1.5 py-[3px] font-mono text-[9.5px] font-bold text-[#00FF00] tabular-nums shrink-0 leading-none">
-        {formatWinampLcdTime(elapsedSec)}
-      </div>
+      <WinampCompactLcdTimer />
     </div>
   </section>
-);
+));
+WinampCompactTransportBar.displayName = 'WinampCompactTransportBar';
 
 /* ============================================================================
    Bottom Full-Width Dock: WINAMP LIBRARY (Search, #0000FF Highlight, Titles Only)
    ============================================================================ */
 
+interface WinampPlaylistRowProps {
+  track: TrackItem;
+  displayIdx: number;
+  isSelected: boolean;
+  onSelect: (trackId: string) => void;
+}
+
+const WinampPlaylistRow = React.memo<WinampPlaylistRowProps>(
+  ({ track, displayIdx, isSelected, onSelect }) => (
+    <button
+      type="button"
+      role="option"
+      aria-selected={isSelected}
+      data-testid={`pcw-playlist-row-${displayIdx}`}
+      onClick={() => onSelect(track.id)}
+      style={{
+        backgroundColor: isSelected ? '#0000FF' : 'transparent',
+        color: isSelected ? '#FFFFFF' : '#00FF00',
+      }}
+      className="w-full px-1.5 py-[2.5px] flex items-center justify-between gap-2 text-left font-mono text-[10.5px] leading-[1.3] hover:bg-[#101838] cursor-pointer"
+    >
+      <span className="truncate">
+        {displayIdx + 1}. {track.title}
+      </span>
+      <span className="shrink-0 tabular-nums">
+        {formatWinampTrackDuration(track.durationSec)}
+      </span>
+    </button>
+  )
+);
+WinampPlaylistRow.displayName = 'WinampPlaylistRow';
+
 interface WinampPlaylistModuleProps {
   tracks: TrackItem[];
   activeTrackId: string;
   isPlaying: boolean;
-  elapsedSec: number;
   compact?: boolean;
   poweredOff?: boolean;
   highlightFlash?: boolean;
@@ -1085,11 +1209,10 @@ interface WinampPlaylistModuleProps {
   onOpenSpotifyModal: () => void;
 }
 
-export const WinampPlaylistModule: React.FC<WinampPlaylistModuleProps> = ({
+export const WinampPlaylistModule: React.FC<WinampPlaylistModuleProps> = React.memo(({
   tracks,
   activeTrackId,
   isPlaying,
-  elapsedSec,
   compact = false,
   poweredOff = false,
   highlightFlash = false,
@@ -1109,15 +1232,29 @@ export const WinampPlaylistModule: React.FC<WinampPlaylistModuleProps> = ({
     [tracks]
   );
 
+  const validIndexMap = useMemo(() => {
+    const map = new Map<string, number>();
+    validTracks.forEach((tr, i) => map.set(tr.id, i));
+    return map;
+  }, [validTracks]);
+
   const filteredTracks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return validTracks;
     return validTracks.filter((tr) => tr.title.toLowerCase().includes(q));
   }, [validTracks, searchQuery]);
 
-  const totalSec = sumPlaylistDurationSec(validTracks);
+  const totalSec = useMemo(() => sumPlaylistDurationSec(validTracks), [validTracks]);
 
-  const handlePlaySelected = () => {
+  const handleRowSelect = useCallback(
+    (id: string) => {
+      setCursorTrackId(id);
+      onSelectTrack(id);
+    },
+    [onSelectTrack]
+  );
+
+  const handlePlaySelected = useCallback(() => {
     if (cursorTrackId && cursorTrackId !== activeTrackId) {
       onSelectTrack(cursorTrackId);
     } else if (!isPlaying) {
@@ -1125,15 +1262,15 @@ export const WinampPlaylistModule: React.FC<WinampPlaylistModuleProps> = ({
     } else if (filteredTracks[0]) {
       onSelectTrack(filteredTracks[0].id);
     }
-  };
+  }, [cursorTrackId, activeTrackId, isPlaying, filteredTracks, onSelectTrack, onTogglePlay]);
 
-  const handlePlayAll = () => {
+  const handlePlayAll = useCallback(() => {
     if (validTracks[0]) {
       onSelectTrack(validTracks[0].id);
     } else {
       onOpenSpotifyModal();
     }
-  };
+  }, [validTracks, onSelectTrack, onOpenSpotifyModal]);
 
   return (
     <section
@@ -1221,33 +1358,16 @@ export const WinampPlaylistModule: React.FC<WinampPlaylistModuleProps> = ({
         ) : (
           <div role="listbox" aria-label="Playlist Tracks" className="space-y-[1px]">
             {filteredTracks.map((tr) => {
-              const originalIndex = validTracks.findIndex((t) => t.id === tr.id);
-              const displayIdx = originalIndex >= 0 ? originalIndex : 0;
+              const displayIdx = validIndexMap.get(tr.id) ?? 0;
               const isSelected = tr.id === activeTrackId || tr.id === cursorTrackId;
               return (
-                <button
+                <WinampPlaylistRow
                   key={tr.id}
-                  type="button"
-                  role="option"
-                  aria-selected={isSelected}
-                  data-testid={`pcw-playlist-row-${displayIdx}`}
-                  onClick={() => {
-                    setCursorTrackId(tr.id);
-                    onSelectTrack(tr.id);
-                  }}
-                  style={{
-                    backgroundColor: isSelected ? '#0000FF' : 'transparent',
-                    color: isSelected ? '#FFFFFF' : '#00FF00',
-                  }}
-                  className="w-full px-1.5 py-[2.5px] flex items-center justify-between gap-2 text-left font-mono text-[10.5px] leading-[1.3] hover:bg-[#101838] cursor-pointer"
-                >
-                  <span className="truncate">
-                    {displayIdx + 1}. {tr.title}
-                  </span>
-                  <span className="shrink-0 tabular-nums">
-                    {formatWinampTrackDuration(tr.durationSec)}
-                  </span>
-                </button>
+                  track={tr}
+                  displayIdx={displayIdx}
+                  isSelected={isSelected}
+                  onSelect={handleRowSelect}
+                />
               );
             })}
           </div>
@@ -1298,10 +1418,9 @@ export const WinampPlaylistModule: React.FC<WinampPlaylistModuleProps> = ({
         </div>
 
         {/* Track / Total Playlist Time Box */}
-        <div className="bg-[#000000] border border-[#0D0E17] px-1.5 py-[2px] font-mono text-[9px] text-[#00FF00] tabular-nums shrink-0">
-          {formatWinampLcdTime(elapsedSec)} / {formatWinampLcdTime(totalSec)}
-        </div>
+        <WinampLibraryTimeBox totalSec={totalSec} />
       </div>
     </section>
   );
-};
+});
+WinampPlaylistModule.displayName = 'WinampPlaylistModule';

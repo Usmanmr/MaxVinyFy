@@ -276,3 +276,20 @@
     transition: none !important;
   }
 }
+
+[data-battery-saver="true"][data-theme="streamline"] .sl-ambient-art-glow,
+[data-battery-saver="true"][data-theme="streamline"] .sl-title-slide-up {
+  animation: none !important;
+  transition: none !important;
+}
+
+[data-battery-saver="true"][data-theme="streamline"] .glass-panel {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+[data-battery-saver="true"][data-theme="streamline"] .sl-card,
+[data-battery-saver="true"][data-theme="streamline"] .walnut-furniture-cabinet,
+[data-battery-saver="true"][data-theme="streamline"] .glass-panel {
+  box-shadow: none !important;
+}

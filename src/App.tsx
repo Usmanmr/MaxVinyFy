@@ -52,7 +52,9 @@ import { StreamlineDeck } from './components/StreamlineDeck';
 import { StreamlinePlayerBar } from './components/StreamlinePlayerBar';
 import { AuroraDeck } from './components/AuroraDeck';
 import { CdHifiDeck } from './components/CdHifiDeck';
-import { RetroTvTable, PlaylistQueueBox, BrandHeader } from './components/RetroTvTable';
+import { RetroTvTable } from './components/RetroTvTable';
+import { PlaylistQueueBox } from './components/PlaylistQueueBox';
+import { BrandHeader } from './components/BrandHeader';
 import { buildStreamlineAmbientGradient } from './utils/streamlineLogic';
 import {
   AURORA_PALETTE,
@@ -66,6 +68,7 @@ import {
   type SpotifySearchAlbumResult,
 } from './components/SpotifyConnectModal';
 import { AndroidAppModal } from './components/AndroidAppModal';
+import { GlobalYouTubePortal } from './components/GlobalYouTubePortal';
 import { GlobalThemeSelector } from './components/GlobalThemeSelector';
 import { extractSpotifyPlaylistId } from './utils/playlistRoast';
 
@@ -2257,6 +2260,8 @@ export default function App() {
         onClose={() => setIsAndroidModalOpen(false)}
         onTriggerInstallPrompt={handleTriggerAndroidInstall}
       />
+
+      <GlobalYouTubePortal />
     </div>
   );
 }

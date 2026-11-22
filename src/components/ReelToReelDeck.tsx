@@ -39,6 +39,8 @@ import { retroAudio } from '../utils/retroAudioEngine';
 import { playbackClockStore, usePlaybackSecond } from '../utils/playbackStore';
 import { SyncedLyricsPanel } from './SyncedLyricsPanel';
 import { useDoubleTapHideArt } from '../hooks/useDoubleTapHideArt';
+import { useThemeAssets } from '../utils/themeStyleManager';
+import reelToReelCss from '../themes/reelToReel.css?inline';
 import type { TurntableDeckProps } from './TurntableDeck';
 
 /**
@@ -1118,6 +1120,7 @@ export const ReelToReelDeck = React.memo<TurntableDeckProps>(
     parentPlaylistCoverUrl,
     onResolvedPerTrackArtwork,
   }) => {
+    useThemeAssets('reel-to-reel', reelToReelCss);
     const isStandby = track.id === 'standby-empty' || track.durationSec <= 0;
     const isCompactLandscape = viewportLayout === 'mobile-landscape';
     const currentSecond = usePlaybackSecond();

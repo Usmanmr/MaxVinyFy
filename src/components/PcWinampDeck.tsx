@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { retroAudio } from '../utils/retroAudioEngine';
-import { playbackClockStore, usePlaybackSecond } from '../utils/playbackStore';
+import { playbackClockStore } from '../utils/playbackStore';
 import type { YouTubeGrabFrame } from '../utils/playerLogic';
 import {
   WINAMP_DEFAULT_BANDS_DB,
@@ -8,7 +8,6 @@ import {
   WIN98_SHUTDOWN_TIMINGS_MS,
   WIN98_BSOD_TIMINGS_MS,
   computeBsodTriggerDelayMs,
-  dbToNormalized01,
   computeScatteredFloppyDeskItems,
   formatWin98SystemClock,
   type Win98BootStage,
@@ -26,14 +25,15 @@ import {
   WinampPlaylistModule,
 } from './pcwinamp/WinampSuiteModules';
 import { useDoubleTapHideArt } from '../hooks/useDoubleTapHideArt';
-import type { TurntableDeckProps } from './TurntableDeck';
+import { useThemeAssets } from '../utils/themeStyleManager';
+import { useThemeLifecycleGuard } from '../utils/themeLifecycleGuard';
+import pcWinampCss from '../themes/pcWinamp.css?inline';
+import type { TurntableDeckProps } from '../types/deckProps';
 
 export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
   ({
     track,
     isPlaying,
-    isDocumentHidden,
-    lowPowerMode,
     prefersReducedMotion,
     volume,
     repeatOne,
@@ -42,6 +42,7 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
     onToggleHideBoxArt,
     viewportLayout,
     playlistTracks = [],
+    seekEvent,
     onTogglePlay,
     onStop,
     onPrevious,
@@ -57,10 +58,12 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
     onResumePlaybackAt,
     onTvFullscreenChange,
   }) => {
+    useThemeAssets('pc-winamp', pcWinampCss);
+    useThemeLifecycleGuard('pc-winamp', '#pc-winamp-stage');
+
     const { doubleTapHideArtBind } = useDoubleTapHideArt(onToggleHideBoxArt);
     const [eqPanelVisible, setEqPanelVisible] = useState(true);
     const [playlistPanelVisible, setPlaylistPanelVisible] = useState(true);
-    const elapsedSec = usePlaybackSecond();
     const isStandby = track.id === 'standby-empty' || track.durationSec <= 0;
 
     const [windowDims, setWindowDims] = useState(() => ({
@@ -95,15 +98,12 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
       prefersReducedMotion ? 'desktop' : 'warmup'
     );
     const [bsodPhase, setBsodPhase] = useState<Win98BsodPhase>('none');
-    const [hddBootFlicker, setHddBootFlicker] = useState(false);
 
     const [eqEnabled, setEqEnabled] = useState(true);
     const [eqAuto, setEqAuto] = useState(false);
     const [preampDb, setPreampDb] = useState(1);
     const [bandsDb, setBandsDb] = useState<number[]>(() => [...WINAMP_DEFAULT_BANDS_DB]);
 
-    const [spectrumBars, setSpectrumBars] = useState<number[]>(() => new Array(19).fill(0));
-    const [waveformSamples, setWaveformSamples] = useState<number[]>(() => new Array(38).fill(0));
     const [systemTime, setSystemTime] = useState<Date>(() => new Date());
 
     const [floppyLedActive, setFloppyLedActive] = useState(false);
@@ -121,38 +121,24 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
 
     const flickerTimersRef = useRef<number[]>([]);
     const bootTimersRef = useRef<number[]>([]);
-    const bootIntervalRef = useRef<number | null>(null);
     const monitorTimersRef = useRef<number[]>([]);
     const shutdownTimersRef = useRef<number[]>([]);
     const bsodScheduleTimerRef = useRef<number | null>(null);
     const bsodPhaseTimersRef = useRef<number[]>([]);
-    const bsodFlickerIntervalRef = useRef<number | null>(null);
+    const playlistFlashTimerRef = useRef<number | null>(null);
     const hasBsodTriggeredForTrackRef = useRef<boolean>(false);
     const bsodSavedPlaybackRef = useRef<{ wasPlaying: boolean; savedTimeSec: number }>({
       wasPlaying: false,
       savedTimeSec: 0,
     });
 
-    const eqGainsRef = useRef<number[]>(bandsDb.map((db) => dbToNormalized01(db)));
     const videoCacheRef = useRef<Map<string, string>>(new Map());
-
     const isPlayingRef = useRef(isPlaying);
     isPlayingRef.current = isPlaying;
-
-    useEffect(() => {
-      eqGainsRef.current = eqEnabled
-        ? bandsDb.map((db) => dbToNormalized01(db + preampDb * 0.25))
-        : bandsDb.map(() => 0.5);
-    }, [bandsDb, preampDb, eqEnabled]);
 
     const clearBootTimers = useCallback(() => {
       bootTimersRef.current.forEach((t) => window.clearTimeout(t));
       bootTimersRef.current = [];
-      if (bootIntervalRef.current !== null) {
-        window.clearInterval(bootIntervalRef.current);
-        bootIntervalRef.current = null;
-      }
-      setHddBootFlicker(false);
     }, []);
 
     const clearShutdownTimers = useCallback(() => {
@@ -172,11 +158,6 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
       }
       bsodPhaseTimersRef.current.forEach((t) => window.clearTimeout(t));
       bsodPhaseTimersRef.current = [];
-      if (bsodFlickerIntervalRef.current !== null) {
-        window.clearInterval(bsodFlickerIntervalRef.current);
-        bsodFlickerIntervalRef.current = null;
-      }
-      setHddBootFlicker(false);
     }, []);
 
     const runWin98BootSequence = useCallback(
@@ -199,19 +180,11 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
         bootTimersRef.current.push(
           window.setTimeout(() => {
             setBootStage('splash');
-            bootIntervalRef.current = window.setInterval(() => {
-              setHddBootFlicker((prev) => !prev);
-            }, 95);
           }, Math.round(WIN98_BOOT_TIMINGS_MS.splashStartMs * scale))
         );
 
         bootTimersRef.current.push(
           window.setTimeout(() => {
-            if (bootIntervalRef.current !== null) {
-              window.clearInterval(bootIntervalRef.current);
-              bootIntervalRef.current = null;
-            }
-            setHddBootFlicker(false);
             setBootStage('teal-wait');
           }, Math.round(WIN98_BOOT_TIMINGS_MS.tealStartMs * scale))
         );
@@ -233,6 +206,10 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
         clearMonitorTimers();
         clearShutdownTimers();
         clearBsodTimers();
+        if (playlistFlashTimerRef.current !== null) {
+          window.clearTimeout(playlistFlashTimerRef.current);
+          playlistFlashTimerRef.current = null;
+        }
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
@@ -406,10 +383,6 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
 
       retroAudio.triggerWin98CriticalErrorChord();
       setBsodPhase('bsod');
-
-      bsodFlickerIntervalRef.current = window.setInterval(() => {
-        setHddBootFlicker((prev) => !prev);
-      }, 65);
 
       bsodPhaseTimersRef.current.push(
         window.setTimeout(() => {
@@ -593,7 +566,7 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
       onResolvedTrackMetadata,
     ]);
 
-    // Windows 98 System Tray Clock Interval
+    // Windows 98 System Tray Clock Interval (15s, updates only when HH:MM AM/PM changes)
     useEffect(() => {
       const updateClock = () => {
         setSystemTime((prev) => {
@@ -607,48 +580,6 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
         window.clearInterval(clockInterval);
       };
     }, []);
-
-    // Real-time Web Audio FFT Spectrum & Oscilloscope rAF loop (keeps running even when CRT monitor is off!)
-    useEffect(() => {
-      if (
-        !isPlaying ||
-        isStandby ||
-        isDocumentHidden ||
-        prefersReducedMotion ||
-        pcPowerPhase !== 'on' ||
-        bootStage !== 'desktop'
-      ) {
-        setSpectrumBars(new Array(19).fill(0));
-        setWaveformSamples(new Array(38).fill(0));
-        return;
-      }
-
-      let rafId = 0;
-      let lastSampleMs = 0;
-      const intervalMs = lowPowerMode ? 90 : 42;
-
-      const tick = (nowMs: number) => {
-        if (nowMs - lastSampleMs >= intervalMs) {
-          lastSampleMs = nowMs;
-          setSpectrumBars(retroAudio.getSpectrumBands(19, eqGainsRef.current));
-          setWaveformSamples(retroAudio.getWaveformSamples(38));
-        }
-        rafId = window.requestAnimationFrame(tick);
-      };
-
-      rafId = window.requestAnimationFrame(tick);
-      return () => {
-        if (rafId) window.cancelAnimationFrame(rafId);
-      };
-    }, [
-      isPlaying,
-      isStandby,
-      isDocumentHidden,
-      prefersReducedMotion,
-      lowPowerMode,
-      pcPowerPhase,
-      bootStage,
-    ]);
 
     const trackIndex = useMemo(() => {
       const idx = playlistTracks.findIndex((t) => t.id === track.id);
@@ -703,7 +634,10 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
         el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       }
       setPlaylistFlash(true);
-      window.setTimeout(() => setPlaylistFlash(false), 800);
+      if (playlistFlashTimerRef.current !== null) {
+        window.clearTimeout(playlistFlashTimerRef.current);
+      }
+      playlistFlashTimerRef.current = window.setTimeout(() => setPlaylistFlash(false), 800);
     }, []);
 
     const handleChangeBandDb = useCallback((idx: number, nextDb: number) => {
@@ -716,20 +650,28 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
       setEqEnabled(true);
     }, []);
 
+    const handleOpenMediaPlayer = useCallback(() => setMediaPlayerOpen(true), []);
+    const handleCloseMediaPlayer = useCallback(() => setMediaPlayerOpen(false), []);
+    const handleToggleEqVisible = useCallback(() => setEqPanelVisible((v) => !v), []);
+    const handleTogglePlaylistVisible = useCallback(() => setPlaylistPanelVisible((v) => !v), []);
+    const handleToggleEqEnabled = useCallback(() => setEqEnabled((e) => !e), []);
+    const handleToggleEqAuto = useCallback(() => setEqAuto((a) => !a), []);
+    const handleEjectCd = useCallback(() => retroAudio.triggerFloppySeekCue(), []);
+    const handleSelectTrack = useCallback((id: string) => onSelectTrack?.(id), [onSelectTrack]);
+
     const effectiveBootStage: Win98BootStage =
       bsodPhase === 'recovery-boot' ? 'splash' : bootStage;
+
+    const hddBootFlickerActive = bootStage === 'splash' || bsodPhase === 'bsod';
 
     const sharedMonitorProps = {
       track,
       trackIndex,
       isPlaying,
       isStandby,
-      elapsedSec,
       volume,
       repeatOne,
       shuffleEnabled,
-      spectrumBars,
-      waveformSamples,
       systemTime,
       monitorPoweredOn,
       monitorPowerTransition,
@@ -739,10 +681,11 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
       mediaPlayerOpen,
       wmpVideoId,
       isResolvingVideo,
+      seekEvent,
       onSkipBoot: handleSkipBoot,
       onSkipBsod: startBsodRecoverySequence,
-      onOpenMediaPlayer: () => setMediaPlayerOpen(true),
-      onCloseMediaPlayer: () => setMediaPlayerOpen(false),
+      onOpenMediaPlayer: handleOpenMediaPlayer,
+      onCloseMediaPlayer: handleCloseMediaPlayer,
       onFocusPlaylistModule: handleFocusPlaylistModule,
       onToggleMonitorPower: handleToggleMonitorPower,
       onTriggerPcShutdown: triggerWin98Shutdown,
@@ -762,10 +705,9 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
       tracks: playlistTracks,
       activeTrackId: track.id,
       isPlaying,
-      elapsedSec,
       poweredOff: pcPowerPhase !== 'on',
       highlightFlash: playlistFlash,
-      onSelectTrack: (id: string) => onSelectTrack?.(id),
+      onSelectTrack: handleSelectTrack,
       onTogglePlay,
       onStop,
       onPrevious,
@@ -813,12 +755,11 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
                 <Dell1998CpuTower
                   isPlaying={isPlaying}
                   floppyLedActive={floppyLedActive}
-                  hddBootFlicker={hddBootFlicker}
+                  hddBootFlicker={hddBootFlickerActive}
                   pcPoweredOn={pcPowerPhase !== 'off'}
-                  monitorPoweredOn={monitorPoweredOn}
                   compact={true}
                   onTogglePower={handleToggleCpuPower}
-                  onEjectCd={() => retroAudio.triggerFloppySeekCue()}
+                  onEjectCd={handleEjectCd}
                   onPressFloppyEject={handleEjectActiveFloppy}
                 />
               </div>
@@ -869,14 +810,12 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
             <WinampCompactTransportBar
               isPlaying={isPlaying}
               isStandby={isStandby}
-              elapsedSec={elapsedSec}
               eqEnabled={eqEnabled}
-              spectrumBars={spectrumBars}
               onTogglePlay={onTogglePlay}
               onStop={onStop}
               onPrevious={onPrevious}
               onNext={onNext}
-              onToggleEqEnabled={() => setEqEnabled((e) => !e)}
+              onToggleEqEnabled={handleToggleEqEnabled}
             />
             <WinampPlaylistModule {...sharedPlaylistProps} compact={true} />
           </div>
@@ -926,12 +865,11 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
               <Dell1998CpuTower
                 isPlaying={isPlaying}
                 floppyLedActive={floppyLedActive}
-                hddBootFlicker={hddBootFlicker}
+                hddBootFlicker={hddBootFlickerActive}
                 pcPoweredOn={pcPowerPhase !== 'off'}
-                monitorPoweredOn={monitorPoweredOn}
                 compact={isMobileLandscape}
                 onTogglePower={handleToggleCpuPower}
-                onEjectCd={() => retroAudio.triggerFloppySeekCue()}
+                onEjectCd={handleEjectCd}
                 onPressFloppyEject={handleEjectActiveFloppy}
               />
               <Dell1998Monitor {...sharedMonitorProps} compact={isMobileLandscape} />
@@ -959,10 +897,10 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
               onStop={onStop}
               onPrevious={onPrevious}
               onNext={onNext}
-              onToggleEqVisible={() => setEqPanelVisible((v) => !v)}
-              onTogglePlaylistVisible={() => setPlaylistPanelVisible((v) => !v)}
+              onToggleEqVisible={handleToggleEqVisible}
+              onTogglePlaylistVisible={handleTogglePlaylistVisible}
               onOpenSpotifyModal={onOpenSpotifyModal}
-              onOpenMediaPlayer={() => setMediaPlayerOpen(true)}
+              onOpenMediaPlayer={handleOpenMediaPlayer}
             />
 
             {/* Upper 2-Column Cluster: Left (Main Deck + Equalizer) | Right (ALBUM ART) */}
@@ -980,18 +918,15 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
                   trackIndex={trackIndex}
                   isPlaying={isPlaying}
                   isStandby={isStandby}
-                  elapsedSec={elapsedSec}
                   volume={volume}
                   repeatOne={repeatOne}
                   shuffleEnabled={shuffleEnabled}
-                  spectrumBars={spectrumBars}
-                  waveformSamples={waveformSamples}
                   compact={isMobileLandscape}
                   poweredOff={pcPowerPhase !== 'on'}
                   eqVisible={eqPanelVisible}
                   playlistVisible={playlistPanelVisible}
-                  onToggleEqVisible={() => setEqPanelVisible((v) => !v)}
-                  onTogglePlaylistVisible={() => setPlaylistPanelVisible((v) => !v)}
+                  onToggleEqVisible={handleToggleEqVisible}
+                  onTogglePlaylistVisible={handleTogglePlaylistVisible}
                   onTogglePlay={onTogglePlay}
                   onStop={onStop}
                   onPrevious={onPrevious}
@@ -1009,12 +944,12 @@ export const PcWinampDeck: React.FC<TurntableDeckProps> = React.memo(
                     eqAuto={eqAuto}
                     preampDb={preampDb}
                     bandsDb={bandsDb}
-                    spectrumBars={spectrumBars}
+                    isPlaying={isPlaying}
                     compact={isMobileLandscape}
                     poweredOff={pcPowerPhase !== 'on'}
                     className="shrink-0"
-                    onToggleEqEnabled={() => setEqEnabled((e) => !e)}
-                    onToggleEqAuto={() => setEqAuto((a) => !a)}
+                    onToggleEqEnabled={handleToggleEqEnabled}
+                    onToggleEqAuto={handleToggleEqAuto}
                     onChangePreampDb={setPreampDb}
                     onChangeBandDb={handleChangeBandDb}
                     onApplyPreset={handleApplyPreset}

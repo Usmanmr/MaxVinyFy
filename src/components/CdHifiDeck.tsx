@@ -16,8 +16,6 @@ import {
   formatDuration,
   triggerButtonHaptic,
   resolveActiveArtworkState,
-  type TrackItem,
-  type DominantThemePalette,
 } from '../utils/playerLogic';
 import {
   CD_LOADING_TIMELINE_MS,
@@ -36,289 +34,309 @@ import {
   type CdVfdDisplayMode,
 } from '../utils/cdHifiLogic';
 import { usePlaybackSecond } from '../utils/playbackStore';
+import { sharedAnimationClock } from '../utils/animationClock';
+import { useBatterySaver } from '../utils/batterySaver';
+import { useThemeAssets } from '../utils/themeStyleManager';
+import { useThemeLifecycleGuard } from '../utils/themeLifecycleGuard';
 import { retroAudio } from '../utils/retroAudioEngine';
 import { SyncedLyricsPanel } from './SyncedLyricsPanel';
+import cdHifiCss from '../themes/cdHifi.css?inline';
+import type { TurntableDeckProps } from '../types/deckProps';
 
-export interface CdHifiDeckProps {
-  track: TrackItem;
-  isPlaying: boolean;
-  isDocumentHidden?: boolean;
-  lowPowerMode?: boolean;
-  nightMode?: boolean;
-  prefersReducedMotion?: boolean;
+export interface CdHifiDeckProps extends TurntableDeckProps {
   compactLandscape?: boolean;
-  hideBoxArt?: boolean;
-  rpm: 33 | 45;
-  pitchPercent: number;
-  volume: number;
-  vinylCrackle: boolean;
-  needleDropCrackle?: boolean;
-  crossfadeSec: number;
-  repeatOne: boolean;
-  shuffleEnabled: boolean;
-  themePalette: DominantThemePalette;
-  onTogglePlay: () => void;
-  onStop: () => void;
-  onPrevious: () => void;
-  onNext: () => void;
-  onSeek: (timeSec: number) => void;
-  onChangeRpm: (rpm: 33 | 45) => void;
-  onChangePitch: (pitch: number) => void;
-  onChangeVolume: (vol: number) => void;
   onToggleCrackle?: () => void;
-  onToggleVinylCrackle?: () => void;
-  onToggleNeedleDropCrackle?: () => void;
   onChangeCrossfade?: (sec: number) => void;
-  onChangeCrossfadeSec?: (sec: number) => void;
-  onToggleRepeatOne: () => void;
-  onToggleShuffle: () => void;
-  onToggleLowPowerMode?: () => void;
-  onToggleNightMode?: () => void;
-  onToggleHideBoxArt?: () => void;
-  onScratch: (intensity: 'light' | 'classic' | 'backspin') => void;
   onResolvedAlbumArt?: (url: string, samples: [number, number, number][]) => void;
   onAlbumArtUnavailable?: () => void;
 }
 
-/**
- * 2.2 Left & Right Full-Area Multi-Driver Acoustic Speaker Array:
- * - Main Speaker Enclosure scaled down by 30% (70% width of speaker stage) with thinned top rectangular tweeter housing (height: 12%),
- *   concentric lathed chrome woofer bezel, audio-reactive RGB rings, and dual lower bass-reflex ports.
- * - Flanking 30% Multi-Driver Auxiliary Speaker Tower packing the remaining side stage with dual mid-range RGB cones,
- *   auxiliary sub-bass driver, flared bass-reflex port hole, hex corner screws, stamped ventilation slots, and laser-etched dB markings.
- */
+interface SpeakerDomRefs {
+  cone: HTMLDivElement | null;
+  dustCap: HTMLDivElement | null;
+  ringGlow: HTMLDivElement | null;
+  portLeftGlow: HTMLSpanElement | null;
+  portRightGlow: HTMLSpanElement | null;
+  tweeterGlow: HTMLDivElement | null;
+}
+
+const CdVfdTimeReadout = React.memo<{
+  receiverPowered: boolean;
+  activeDiscSlot: number;
+  vfdStatusLabel: string;
+  showStatusLabel: boolean;
+  vfdDisplayMode: CdVfdDisplayMode;
+  durationSec: number;
+}>(({ receiverPowered, activeDiscSlot, vfdStatusLabel, showStatusLabel, vfdDisplayMode, durationSec }) => {
+  const currentSecond = usePlaybackSecond();
+  const safeDuration = Math.max(1, durationSec || 1);
+  const remainingSec = Math.max(0, safeDuration - currentSecond);
+
+  return (
+    <div
+      id="cd-vfd-time-readout"
+      className="font-mono text-[9.5px] sm:text-[11px] font-bold tracking-[0.12em] tabular-nums flex items-center gap-1"
+    >
+      <span className="cd-vfd-amber-glow">
+        {receiverPowered ? String(activeDiscSlot).padStart(2, '0') : '--'}
+      </span>
+      <span className="cd-vfd-cyan-glow">
+        {!receiverPowered
+          ? '--:--'
+          : showStatusLabel
+            ? vfdStatusLabel
+            : vfdDisplayMode === 'TIME_REMAIN'
+              ? `-${formatDuration(remainingSec)}`
+              : formatDuration(currentSecond)}
+      </span>
+    </div>
+  );
+});
+CdVfdTimeReadout.displayName = 'CdVfdTimeReadout';
+
+const CdVfdSeekBar = React.memo<{
+  durationSec: number;
+  disabled: boolean;
+  onSeek: (timeSec: number) => void;
+}>(({ durationSec, disabled, onSeek }) => {
+  const currentSecond = usePlaybackSecond();
+  const safeDuration = Math.max(1, durationSec || 1);
+  return (
+    <input
+      id="cd-vfd-seek-bar"
+      type="range"
+      min={0}
+      max={safeDuration}
+      step={1}
+      value={Math.min(currentSecond, safeDuration)}
+      disabled={disabled}
+      onChange={(e) => onSeek(Number(e.target.value))}
+      aria-label="CD Optical Track Seek Bar"
+      className="w-full h-1 mt-0.5 accent-[#00F0FF] bg-[#0F172A] rounded cursor-pointer"
+    />
+  );
+});
+CdVfdSeekBar.displayName = 'CdVfdSeekBar';
+
 const BookshelfKevlarSpeaker = React.memo<{
   side: 'left' | 'right';
-  coneScale: number;
-  dustCapOffsetPx: number;
-  ringRgbHex: string;
-  portRgbHex: string;
-  ringGlowOpacity: number;
-  portGlowOpacity: number;
   grooveBassBoost: boolean;
-  prefersReducedMotion: boolean;
   compact: boolean;
-}>(
-  ({
-    side,
-    coneScale,
-    dustCapOffsetPx,
-    ringRgbHex,
-    portRgbHex,
-    ringGlowOpacity,
-    portGlowOpacity,
-    grooveBassBoost,
-    prefersReducedMotion,
-    compact,
-  }) => {
-    const effectiveScale = prefersReducedMotion ? 1 : coneScale;
-    const effectiveOffset = prefersReducedMotion ? 0 : dustCapOffsetPx;
+  registerRefs: (side: 'left' | 'right', refs: SpeakerDomRefs) => void;
+}>(({ side, grooveBassBoost, compact, registerRefs }) => {
+  const coneRef = useRef<HTMLDivElement | null>(null);
+  const dustCapRef = useRef<HTMLDivElement | null>(null);
+  const ringGlowRef = useRef<HTMLDivElement | null>(null);
+  const portLeftGlowRef = useRef<HTMLSpanElement | null>(null);
+  const portRightGlowRef = useRef<HTMLSpanElement | null>(null);
+  const tweeterGlowRef = useRef<HTMLDivElement | null>(null);
 
-    return (
-      <div
-        id={`cd-speaker-${side}`}
-        data-speaker-side={side}
-        data-speaker-width-pct={CD_HIFI_SYSTEM_PROPORTIONS.leftSpeakerWidthPct}
-        data-main-speaker-scale={CD_HIFI_SYSTEM_PROPORTIONS.mainSpeakerScaleFactor}
-        data-rgb-ring-hex={ringRgbHex}
-        data-rgb-port-hex={portRgbHex}
-        aria-label={`Sony Hi-Fi ${side === 'left' ? 'Left' : 'Right'} Full-Width Kevlar RGB Bass-Reflex Speaker`}
-        className="relative h-full min-h-0 flex flex-col justify-between select-none"
-      >
-        {/* Full-Width Bookshelf Speaker Cabinet */}
-        <div className="relative flex-1 min-h-0 w-full flex items-stretch">
-          <div
-            data-testid={`cd-main-speaker-cabinet-${side}`}
-            className={`cd-speaker-silver-baffle relative w-full h-full min-h-0 rounded-[4px] flex flex-col items-center justify-between ${
-              compact ? 'px-1 py-1' : 'px-1.5 py-1.5 sm:px-2.5 sm:py-2'
-            } overflow-hidden`}
-          >
-            {/* Top Hex Corner Screws & Stamped Acoustic Vent Slots */}
-            <div className="relative z-20 w-full flex items-center justify-between px-0.5 pb-0.5 shrink-0">
-              <span className="w-2 h-2 rounded-full bg-[#475569] border border-[#1E293B] shadow-inner" />
-              <div className="flex items-center gap-1">
-                <span className="w-2.5 h-[2px] rounded-full bg-[#334155]" />
-                <span className="font-mono text-[5px] font-bold tracking-[0.16em] text-[#1E293B] uppercase">
-                  SS-RG440 · +6dB
-                </span>
-                <span className="w-2.5 h-[2px] rounded-full bg-[#334155]" />
-              </div>
-              <span className="w-2 h-2 rounded-full bg-[#475569] border border-[#1E293B] shadow-inner" />
+  useEffect(() => {
+    registerRefs(side, {
+      cone: coneRef.current,
+      dustCap: dustCapRef.current,
+      ringGlow: ringGlowRef.current,
+      portLeftGlow: portLeftGlowRef.current,
+      portRightGlow: portRightGlowRef.current,
+      tweeterGlow: tweeterGlowRef.current,
+    });
+  }, [side, registerRefs]);
+
+  const initialHex = side === 'left' ? '#00F0FF' : '#FF007F';
+  const initialPortHex = side === 'left' ? '#9D00FF' : '#00FF88';
+
+  return (
+    <div
+      id={`cd-speaker-${side}`}
+      data-speaker-side={side}
+      data-speaker-width-pct={CD_HIFI_SYSTEM_PROPORTIONS.leftSpeakerWidthPct}
+      data-main-speaker-scale={CD_HIFI_SYSTEM_PROPORTIONS.mainSpeakerScaleFactor}
+      aria-label={`Sony Hi-Fi ${side === 'left' ? 'Left' : 'Right'} Full-Width Kevlar RGB Bass-Reflex Speaker`}
+      className="relative h-full min-h-0 flex flex-col justify-between select-none"
+    >
+      <div className="relative flex-1 min-h-0 w-full flex items-stretch">
+        <div
+          data-testid={`cd-main-speaker-cabinet-${side}`}
+          className={`cd-speaker-silver-baffle relative w-full h-full min-h-0 rounded-[4px] flex flex-col items-center justify-between ${
+            compact ? 'px-1 py-1' : 'px-1.5 py-1.5 sm:px-2.5 sm:py-2'
+          } overflow-hidden`}
+        >
+          {/* Top Hex Corner Screws & Stamped Acoustic Vent Slots */}
+          <div className="relative z-20 w-full flex items-center justify-between px-0.5 pb-0.5 shrink-0">
+            <span className="w-2 h-2 rounded-full bg-[#475569] border border-[#1E293B] shadow-inner" />
+            <div className="flex items-center gap-1">
+              <span className="w-2.5 h-[2px] rounded-full bg-[#334155]" />
+              <span className="font-mono text-[5px] font-bold tracking-[0.16em] text-[#1E293B] uppercase">
+                SS-RG440 · +6dB
+              </span>
+              <span className="w-2.5 h-[2px] rounded-full bg-[#334155]" />
             </div>
+            <span className="w-2 h-2 rounded-full bg-[#475569] border border-[#1E293B] shadow-inner" />
+          </div>
 
-            {/* Vertical Architectural Side Pilasters (Left & Right Flanks) */}
+          <div
+            aria-hidden="true"
+            className="cd-speaker-side-pilaster pointer-events-none absolute inset-y-2 left-0 w-[5px] sm:w-[6px] rounded-r-[3px] z-10"
+          />
+          <div
+            aria-hidden="true"
+            className="cd-speaker-side-pilaster pointer-events-none absolute inset-y-2 right-0 w-[5px] sm:w-[6px] rounded-l-[3px] z-10"
+          />
+
+          {/* Top Rectangular Horn-Loaded Tweeter Housing */}
+          <div
+            data-horn-waveguide-pct={CD_HIFI_SYSTEM_PROPORTIONS.hornWaveguideHeightPct}
+            style={{ height: `${CD_HIFI_SYSTEM_PROPORTIONS.hornWaveguideHeightPct}%` }}
+            className={`cd-horn-waveguide relative z-20 w-[90%] ${
+              compact ? 'min-h-[16px] px-1' : 'min-h-[22px] sm:min-h-[28px] px-2'
+            } rounded-[4px] flex items-center justify-between overflow-hidden shrink-0`}
+          >
             <div
               aria-hidden="true"
-              className="cd-speaker-side-pilaster pointer-events-none absolute inset-y-2 left-0 w-[5px] sm:w-[6px] rounded-r-[3px] z-10"
+              className="pointer-events-none absolute inset-[2px] rounded-[3px] border border-white/35 shadow-[inset_0_2px_6px_rgba(0,0,0,0.9)]"
             />
-            <div
-              aria-hidden="true"
-              className="cd-speaker-side-pilaster pointer-events-none absolute inset-y-2 right-0 w-[5px] sm:w-[6px] rounded-l-[3px] z-10"
-            />
+            <span className="relative z-10 font-mono text-[4.5px] sm:text-[5px] font-bold tracking-widest text-[#94A3B8] uppercase">
+              HORN TWEETER
+            </span>
+            <div className="relative z-10 w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-gradient-to-b from-[#090C12] to-[#161B24] border border-[#94A3B8] shadow-[inset_0_2px_6px_rgba(0,0,0,0.95)] flex items-center justify-center">
+              <div
+                ref={tweeterGlowRef}
+                style={{ boxShadow: `0 0 10px ${initialHex}88` }}
+                className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[conic-gradient(from_45deg,#F8FAFC,#64748B,#E2E8F0,#1E293B,#F8FAFC)] border border-white/80"
+              />
+            </div>
+            <span className="relative z-10 font-mono text-[4.5px] sm:text-[5px] font-bold tracking-widest text-[#00F0FF] uppercase">
+              20kHz
+            </span>
+          </div>
 
-            {/* THINNED Top Rectangular Horn-Loaded Tweeter Housing (Sleek & Thin height: ~12% of cabinet height) */}
+          {/* Main Woofer & Dual Lower Bass-Reflex Ports */}
+          <div className="relative z-20 flex-1 min-h-0 w-full flex flex-col items-center justify-center my-0.5">
             <div
-              data-horn-waveguide-pct={CD_HIFI_SYSTEM_PROPORTIONS.hornWaveguideHeightPct}
-              style={{ height: `${CD_HIFI_SYSTEM_PROPORTIONS.hornWaveguideHeightPct}%` }}
-              className={`cd-horn-waveguide relative z-20 w-[90%] ${
-                compact ? 'min-h-[16px] px-1' : 'min-h-[22px] sm:min-h-[28px] px-2'
-              } rounded-[4px] flex items-center justify-between overflow-hidden shrink-0`}
+              data-woofer-diameter-pct={CD_HIFI_SYSTEM_PROPORTIONS.wooferDiameterPct}
+              style={{
+                width: `${CD_HIFI_SYSTEM_PROPORTIONS.wooferDiameterPct}%`,
+                maxWidth: compact ? '86px' : '172px',
+              }}
+              className="cd-woofer-chrome-bezel cd-concentric-lathed-ring relative aspect-square rounded-full p-[4px] sm:p-[7px] flex items-center justify-center z-20"
             >
-              {/* Sharp Chamfered Silver Inner Bezel */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-[2px] rounded-[3px] border border-white/35 shadow-[inset_0_2px_6px_rgba(0,0,0,0.9)]"
+                className="pointer-events-none absolute inset-[2px] rounded-full border border-white/65"
               />
-              <span className="relative z-10 font-mono text-[4.5px] sm:text-[5px] font-bold tracking-widest text-[#94A3B8] uppercase">
-                HORN TWEETER
-              </span>
-              {/* Deep Matte-Black Throat & Conical Tweeter Phase Dome with Radial Light Reflections */}
-              <div className="relative z-10 w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-gradient-to-b from-[#090C12] to-[#161B24] border border-[#94A3B8] shadow-[inset_0_2px_6px_rgba(0,0,0,0.95)] flex items-center justify-center">
-                <div
-                  style={{
-                    boxShadow: `0 0 10px ${ringRgbHex}88`,
-                  }}
-                  className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[conic-gradient(from_45deg,#F8FAFC,#64748B,#E2E8F0,#1E293B,#F8FAFC)] border border-white/80"
-                />
-              </div>
-              <span className="relative z-10 font-mono text-[4.5px] sm:text-[5px] font-bold tracking-widest text-[#00F0FF] uppercase">
-                20kHz
-              </span>
-            </div>
-
-            {/* Center-to-Lower Baffle Section: Main Woofer with Precision-Lathed Concentric Grooves + Dual Lower Bass-Reflex Ports */}
-            <div className="relative z-20 flex-1 min-h-0 w-full flex flex-col items-center justify-center my-0.5">
-              {/* Circular Main Woofer Assembly with Precision-Lathed Concentric Metallic Grooves */}
               <div
-                data-woofer-diameter-pct={CD_HIFI_SYSTEM_PROPORTIONS.wooferDiameterPct}
+                ref={ringGlowRef}
+                aria-hidden="true"
+                data-testid={`cd-rgb-woofer-ring-${side}`}
                 style={{
-                  width: `${CD_HIFI_SYSTEM_PROPORTIONS.wooferDiameterPct}%`,
-                  maxWidth: compact ? '86px' : '172px',
+                  opacity: 0.28,
+                  borderColor: initialHex,
+                  boxShadow: `0 0 14px ${initialHex}, inset 0 0 12px ${initialHex}`,
                 }}
-                className="cd-woofer-chrome-bezel cd-concentric-lathed-ring relative aspect-square rounded-full p-[4px] sm:p-[7px] flex items-center justify-center z-20"
-              >
-                {/* Stepped Precision-Lathed Concentric Chrome Inner Groove Rings */}
+                className="pointer-events-none absolute inset-[4px] sm:inset-[6px] rounded-full border-[2.5px] z-30"
+              />
+
+              <div className="relative w-full h-full rounded-full bg-gradient-to-b from-[#0A0D12] via-[#171C24] to-[#090B0F] p-[5px] sm:p-[7px] border-[2.5px] border-[#1F242D] shadow-[inset_0_4px_10px_rgba(0,0,0,0.95)] flex items-center justify-center overflow-hidden">
                 <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-[2px] rounded-full border border-white/65"
-                />
-                {/* Dynamic Addressable RGB LED Illumination Ring Tucked Under Inner Bezel Lip */}
-                <div
-                  aria-hidden="true"
-                  data-testid={`cd-rgb-woofer-ring-${side}`}
+                  ref={coneRef}
+                  data-testid={`kevlar-woofer-cone-${side}`}
                   style={{
-                    opacity: ringGlowOpacity,
-                    borderColor: ringRgbHex,
-                    boxShadow: `0 0 18px ${ringRgbHex}, inset 0 0 16px ${ringRgbHex}`,
+                    transform: 'scale(1)',
+                    willChange: 'transform',
+                    boxShadow: `inset 0 0 24px ${initialHex}55, inset 0 6px 16px rgba(0,0,0,0.82)`,
                   }}
-                  className="pointer-events-none absolute inset-[4px] sm:inset-[6px] rounded-full border-[2.5px] z-30 transition-opacity duration-75"
-                />
-
-                {/* Thick Black Rubber Accordion Surround */}
-                <div className="relative w-full h-full rounded-full bg-gradient-to-b from-[#0A0D12] via-[#171C24] to-[#090B0F] p-[5px] sm:p-[7px] border-[2.5px] border-[#1F242D] shadow-[inset_0_4px_10px_rgba(0,0,0,0.95)] flex items-center justify-center overflow-hidden">
-                  {/* Textured Royal/Cobalt Woven-Cone Diaphragm with Real-Time Audio Excursion */}
+                  className="cd-kevlar-cone relative w-full h-full rounded-full border border-[#60A5FA]/50 flex items-center justify-center"
+                >
                   <div
-                    data-testid={`kevlar-woofer-cone-${side}`}
-                    style={{
-                      transform: `scale(${effectiveScale})`,
-                      transition: prefersReducedMotion ? 'none' : 'transform 65ms ease-out',
-                      boxShadow: `inset 0 0 24px ${ringRgbHex}55, inset 0 6px 16px rgba(0,0,0,0.82)`,
-                    }}
-                    className="cd-kevlar-cone relative w-full h-full rounded-full border border-[#60A5FA]/50 flex items-center justify-center"
-                  >
-                    {/* Concentric Cone Ribbing */}
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-[15%] rounded-full border border-white/20"
-                    />
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-[30%] rounded-full border border-black/40"
-                    />
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-[15%] rounded-full border border-white/20"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-[30%] rounded-full border border-black/40"
+                  />
 
-                    {/* Large Dark-Chrome Central Dust Cap */}
-                    <div
-                      style={{
-                        transform: `translateY(${-effectiveOffset}px)`,
-                        transition: prefersReducedMotion ? 'none' : 'transform 65ms ease-out',
-                        boxShadow: grooveBassBoost
-                          ? `0 0 16px ${ringRgbHex}, 0 4px 10px rgba(0,0,0,0.9)`
-                          : '0 4px 10px rgba(0,0,0,0.9)',
-                      }}
-                      className="w-[38%] h-[38%] rounded-full bg-gradient-to-br from-[#64748B] via-[#1E293B] to-[#090D16] border border-white/50 flex items-center justify-center"
-                    >
-                      <div className="w-[45%] h-[45%] rounded-full bg-gradient-to-tr from-transparent via-white/25 to-white/50 opacity-65" />
-                    </div>
+                  <div
+                    ref={dustCapRef}
+                    style={{
+                      transform: 'translate3d(0, 0px, 0)',
+                      willChange: 'transform',
+                      boxShadow: grooveBassBoost
+                        ? `0 0 14px ${initialHex}, 0 4px 10px rgba(0,0,0,0.9)`
+                        : '0 4px 10px rgba(0,0,0,0.9)',
+                    }}
+                    className="w-[38%] h-[38%] rounded-full bg-gradient-to-br from-[#64748B] via-[#1E293B] to-[#090D16] border border-white/50 flex items-center justify-center"
+                  >
+                    <div className="w-[45%] h-[45%] rounded-full bg-gradient-to-tr from-transparent via-white/25 to-white/50 opacity-65" />
                   </div>
                 </div>
               </div>
-
-              {/* Dual Deeply Recessed Circular Lower Bass-Reflex Ports with Flared Metallic Collars */}
-              <div className="relative z-10 w-[90%] -mt-1 sm:-mt-1.5 flex items-center justify-between px-0.5">
-                {(['left-port', 'right-port'] as const).map((portKey) => (
-                  <div
-                    key={portKey}
-                    data-bass-reflex-port={portKey}
-                    data-port-diameter-pct={CD_HIFI_SYSTEM_PROPORTIONS.bassReflexPortDiameterPct}
-                    style={{
-                      width: `${CD_HIFI_SYSTEM_PROPORTIONS.bassReflexPortDiameterPct + 5}%`,
-                      maxWidth: compact ? '30px' : '42px',
-                    }}
-                    className="cd-concentric-lathed-ring relative aspect-square rounded-full p-[2.5px] sm:p-[3px] border border-[#334155] shadow-[0_3px_8px_rgba(0,0,0,0.78)] flex items-center justify-center"
-                  >
-                    {/* Deep Circular Flared Black Port Tunnel with Internal RGB Illumination */}
-                    <div className="relative w-full h-full rounded-full bg-[#05070B] shadow-[inset_0_4px_8px_rgba(0,0,0,0.98)] flex items-center justify-center overflow-hidden">
-                      <span
-                        aria-hidden="true"
-                        style={{
-                          opacity: portGlowOpacity,
-                          background: `radial-gradient(circle, ${portRgbHex} 0%, transparent 72%)`,
-                        }}
-                        className="w-[84%] h-[84%] rounded-full transition-opacity duration-75"
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
             </div>
 
-            {/* Lower Silver Bridge with Recessed Hex Corner Screw Ports & Embossed SONY Badge */}
-            <div className="relative z-20 w-full pt-0.5 flex items-center justify-between px-1 shrink-0">
-              <span
-                aria-hidden="true"
-                className="w-2.5 h-2.5 rounded-full bg-[#475569] border border-[#1E293B] shadow-[inset_0_1px_2px_rgba(0,0,0,0.9)] flex items-center justify-center"
-              >
-                <span className="w-1 h-1 rounded-full bg-[#0F172A]" />
-              </span>
-
-              <div className="px-2 py-0.5 rounded-[2px] bg-gradient-to-b from-[#E2E8F0] to-[#94A3B8] border border-[#64748B] shadow-xs">
-                <span className="font-display text-[6.5px] sm:text-[7.5px] font-black tracking-[0.22em] text-[#0F172A]">
-                  SONY
-                </span>
-              </div>
-
-              <span
-                aria-hidden="true"
-                className="w-2.5 h-2.5 rounded-full bg-[#475569] border border-[#1E293B] shadow-[inset_0_1px_2px_rgba(0,0,0,0.9)] flex items-center justify-center"
-              >
-                <span className="w-1 h-1 rounded-full bg-[#0F172A]" />
-              </span>
+            <div className="relative z-10 w-[90%] -mt-1 sm:-mt-1.5 flex items-center justify-between px-0.5">
+              {(['left-port', 'right-port'] as const).map((portKey, portIdx) => (
+                <div
+                  key={portKey}
+                  data-bass-reflex-port={portKey}
+                  data-port-diameter-pct={CD_HIFI_SYSTEM_PROPORTIONS.bassReflexPortDiameterPct}
+                  style={{
+                    width: `${CD_HIFI_SYSTEM_PROPORTIONS.bassReflexPortDiameterPct + 5}%`,
+                    maxWidth: compact ? '30px' : '42px',
+                  }}
+                  className="cd-concentric-lathed-ring relative aspect-square rounded-full p-[2.5px] sm:p-[3px] border border-[#334155] shadow-[0_3px_8px_rgba(0,0,0,0.78)] flex items-center justify-center"
+                >
+                  <div className="relative w-full h-full rounded-full bg-[#05070B] shadow-[inset_0_4px_8px_rgba(0,0,0,0.98)] flex items-center justify-center overflow-hidden">
+                    <span
+                      ref={portIdx === 0 ? portLeftGlowRef : portRightGlowRef}
+                      aria-hidden="true"
+                      style={{
+                        opacity: 0.22,
+                        background: `radial-gradient(circle, ${initialPortHex} 0%, transparent 72%)`,
+                      }}
+                      className="w-[84%] h-[84%] rounded-full"
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
-        </div>
 
-        {/* Short Stepped Silver/Charcoal Isolation Feet Along Level Bottom Baseline */}
-        <div
-          aria-hidden="true"
-          className="w-full h-[8px] px-[10%] flex items-start justify-between shrink-0"
-        >
-          <span className="w-[24%] h-full rounded-b-[3px] bg-gradient-to-b from-[#94A3B8] via-[#334155] to-[#0F172A] border-x border-b border-[#1E293B] shadow-md" />
-          <span className="w-[24%] h-full rounded-b-[3px] bg-gradient-to-b from-[#94A3B8] via-[#334155] to-[#0F172A] border-x border-b border-[#1E293B] shadow-md" />
+          {/* Lower Silver Bridge & Embossed SONY Badge */}
+          <div className="relative z-20 w-full pt-0.5 flex items-center justify-between px-1 shrink-0">
+            <span
+              aria-hidden="true"
+              className="w-2.5 h-2.5 rounded-full bg-[#475569] border border-[#1E293B] shadow-[inset_0_1px_2px_rgba(0,0,0,0.9)] flex items-center justify-center"
+            >
+              <span className="w-1 h-1 rounded-full bg-[#0F172A]" />
+            </span>
+
+            <div className="px-2 py-0.5 rounded-[2px] bg-gradient-to-b from-[#E2E8F0] to-[#94A3B8] border border-[#64748B] shadow-xs">
+              <span className="font-display text-[6.5px] sm:text-[7.5px] font-black tracking-[0.22em] text-[#0F172A]">
+                SONY
+              </span>
+            </div>
+
+            <span
+              aria-hidden="true"
+              className="w-2.5 h-2.5 rounded-full bg-[#475569] border border-[#1E293B] shadow-[inset_0_1px_2px_rgba(0,0,0,0.9)] flex items-center justify-center"
+            >
+              <span className="w-1 h-1 rounded-full bg-[#0F172A]" />
+            </span>
+          </div>
         </div>
       </div>
-    );
-  }
-);
+
+      <div
+        aria-hidden="true"
+        className="w-full h-[8px] px-[10%] flex items-start justify-between shrink-0"
+      >
+        <span className="w-[24%] h-full rounded-b-[3px] bg-gradient-to-b from-[#94A3B8] via-[#334155] to-[#0F172A] border-x border-b border-[#1E293B] shadow-md" />
+        <span className="w-[24%] h-full rounded-b-[3px] bg-gradient-to-b from-[#94A3B8] via-[#334155] to-[#0F172A] border-x border-b border-[#1E293B] shadow-md" />
+      </div>
+    </div>
+  );
+});
+BookshelfKevlarSpeaker.displayName = 'BookshelfKevlarSpeaker';
 
 export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
   ({
@@ -347,8 +365,13 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
     onToggleHideBoxArt,
     onScratch,
   }) => {
+    useThemeAssets('cd-hifi', cdHifiCss);
+    useThemeLifecycleGuard('cd-hifi', '#cd-hifi-shelf-system');
+
+    const batterySaver = useBatterySaver();
+    const effectiveLowPower = lowPowerMode || batterySaver.enabled;
+
     const isStandby = track.id === 'standby-empty';
-    const currentSecond = usePlaybackSecond();
     const {
       onDoubleClick: handleHideArtDoubleClick,
       onPointerDownCapture: handleHideArtPointerDown,
@@ -373,84 +396,266 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
     const [vfdFilamentDip, setVfdFilamentDip] = useState<boolean>(false);
     const vfdDipTimerRef = useRef<number | null>(null);
 
-    // Live 60fps Beat-Reactive Frequency Analyzer State for 100% Full-Width Equalizer & RGB Speakers
-    const [beatFrameState, setBeatFrameState] = useState<{
-      phaseSec: number;
-      leftVu: number;
-      rightVu: number;
-    }>({ phaseSec: 0, leftVu: 0, rightVu: 0 });
+    // Imperative DOM & Canvas refs for zero-React-render 30fps / 15fps Battery-Saver animations
+    const speakerRefsRef = useRef<{ left: SpeakerDomRefs | null; right: SpeakerDomRefs | null }>({
+      left: null,
+      right: null,
+    });
+    const vfdCanvasRef = useRef<HTMLCanvasElement | null>(null);
+    const eqCanvasRef = useRef<HTMLCanvasElement | null>(null);
+    const eqHeaderDotRef = useRef<HTMLSpanElement | null>(null);
+    const eqHeaderTextRef = useRef<HTMLSpanElement | null>(null);
+    const rgbButtonDotRef = useRef<HTMLSpanElement | null>(null);
+    const cdBayBacklightRef = useRef<HTMLDivElement | null>(null);
+    const volumeArcRef = useRef<HTMLDivElement | null>(null);
+    const volumeRingRef = useRef<HTMLDivElement | null>(null);
 
+    const registerSpeakerRefs = useCallback((side: 'left' | 'right', refs: SpeakerDomRefs) => {
+      speakerRefsRef.current[side] = refs;
+    }, []);
+
+    // Single sharedAnimationClock subscriber updates VFD canvas, 7-band EQ canvas, and speaker cones via direct refs
     useEffect(() => {
-      if (!isPlaying || !receiverPowered || isStandby || isDocumentHidden || prefersReducedMotion) {
-        return;
+      const vfdCanvas = vfdCanvasRef.current;
+      const eqCanvas = eqCanvasRef.current;
+      if (vfdCanvas) {
+        vfdCanvas.width = 48;
+        vfdCanvas.height = 24;
       }
-      let rafId = 0;
-      let lastUpdate = 0;
-      const tick = (now: number) => {
-        if (now - lastUpdate >= 45) {
-          lastUpdate = now;
-          const phaseSec = now / 1000;
-          const volScale = Math.max(0.25, Math.min(1, volume));
-          const liveVu = retroAudio.getVuLevels();
-          const synthL =
-            (0.62 +
-              0.26 * Math.abs(Math.sin(phaseSec * 4.2 + 0.4)) +
-              0.12 * Math.abs(Math.cos(phaseSec * 7.5))) *
-            volScale;
-          const synthR =
-            (0.6 +
-              0.28 * Math.abs(Math.cos(phaseSec * 3.9 + 0.8)) +
-              0.12 * Math.abs(Math.sin(phaseSec * 6.8))) *
-            volScale;
-          setBeatFrameState({
-            phaseSec,
-            leftVu: Math.min(1, Math.max(liveVu.left * volScale, synthL)),
-            rightVu: Math.min(1, Math.max(liveVu.right * volScale, synthR)),
-          });
-        }
-        rafId = window.requestAnimationFrame(tick);
-      };
-      rafId = window.requestAnimationFrame(tick);
-      return () => {
-        if (rafId) window.cancelAnimationFrame(rafId);
-      };
-    }, [isPlaying, receiverPowered, isStandby, isDocumentHidden, prefersReducedMotion, volume]);
+      if (eqCanvas) {
+        eqCanvas.width = 140;
+        eqCanvas.height = 28;
+      }
+      const vfdCtx = vfdCanvas?.getContext('2d') ?? null;
+      const eqCtx = eqCanvas?.getContext('2d') ?? null;
 
-    const visualLevels = useMemo(() => {
-      if (!isPlaying || !receiverPowered || isStandby || isDocumentHidden) {
-        return { leftVu: 0, rightVu: 0, phaseSec: currentSecond };
+      let lastColorBucket = -1;
+      let lastSpeakerUpdateMs = 0;
+
+      const drawVfdCanvas = (bars: ReturnType<typeof computeCdVfdSpectrumBars>, powered: boolean) => {
+        if (!vfdCtx) return;
+        vfdCtx.clearRect(0, 0, 48, 24);
+        const cols = 8;
+        const rows = 8;
+        const colW = 4;
+        const gapX = 2;
+        const segH = 2;
+        const gapY = 1;
+        for (let b = 0; b < cols; b++) {
+          const bar = bars[b];
+          const lit = powered && bar ? bar.litSegments : 1;
+          const peak = powered && bar ? bar.peakSegment : 1;
+          const x = b * (colW + gapX);
+          for (let s = 0; s < rows; s++) {
+            const segNum = s + 1;
+            const y = 24 - (s + 1) * (segH + gapY) + gapY;
+            if (powered && segNum === peak) {
+              vfdCtx.fillStyle = '#FF3B30';
+            } else if (powered && segNum <= lit) {
+              vfdCtx.fillStyle = segNum >= 7 ? '#FF9F0A' : '#00F0FF';
+            } else {
+              vfdCtx.fillStyle = '#0F172A';
+            }
+            vfdCtx.fillRect(x, y, colW, segH);
+          }
+        }
+      };
+
+      const drawEqCanvas = (bars: ReturnType<typeof computeCdVfdSpectrumBars>, powered: boolean) => {
+        if (!eqCtx) return;
+        eqCtx.clearRect(0, 0, 140, 28);
+        const cols = 7;
+        const rows = 10;
+        const colW = 16;
+        const gapX = 4;
+        const segH = 1.8;
+        const gapY = 1;
+        for (let b = 0; b < cols; b++) {
+          const bar = bars[b];
+          const lit = powered && bar ? bar.litSegments : 1;
+          const peak = powered && bar ? bar.peakSegment : 1;
+          const x = b * (colW + gapX) + 2;
+          for (let s = 0; s < rows; s++) {
+            const segNum = s + 1;
+            const y = 28 - (s + 1) * (segH + gapY) + gapY;
+            if (powered && segNum === peak) {
+              eqCtx.fillStyle = '#FF3B30';
+            } else if (powered && segNum <= lit) {
+              eqCtx.fillStyle = segNum >= 8 ? '#FF9F0A' : '#00F0FF';
+            } else {
+              eqCtx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+            }
+            eqCtx.fillRect(x, y, colW, segH);
+          }
+        }
+      };
+
+      const applyIdle = () => {
+        const idleBars = computeCdVfdSpectrumBars(0, 0, 0, grooveBassBoost, false);
+        const idleRgb = computeCdSpeakerRgbGlow(0, 0, 0, rgbPreset, grooveBassBoost, false);
+        drawVfdCanvas(idleBars, receiverPowered);
+        drawEqCanvas(idleBars, receiverPowered);
+
+        const applySpeakerIdle = (refs: SpeakerDomRefs | null, hex: string, portHex: string) => {
+          if (!refs) return;
+          if (refs.cone) refs.cone.style.transform = 'scale(1)';
+          if (refs.dustCap) refs.dustCap.style.transform = 'translate3d(0, 0px, 0)';
+          if (refs.ringGlow) {
+            refs.ringGlow.style.opacity = String(idleRgb.ringGlowOpacity);
+            refs.ringGlow.style.borderColor = hex;
+          }
+          if (refs.portLeftGlow) {
+            refs.portLeftGlow.style.opacity = String(idleRgb.portGlowOpacity);
+            refs.portLeftGlow.style.background = `radial-gradient(circle, ${portHex} 0%, transparent 72%)`;
+          }
+          if (refs.portRightGlow) {
+            refs.portRightGlow.style.opacity = String(idleRgb.portGlowOpacity);
+            refs.portRightGlow.style.background = `radial-gradient(circle, ${portHex} 0%, transparent 72%)`;
+          }
+        };
+
+        applySpeakerIdle(speakerRefsRef.current.left, idleRgb.leftRingHex, idleRgb.leftPortHex);
+        applySpeakerIdle(speakerRefsRef.current.right, idleRgb.rightRingHex, idleRgb.rightPortHex);
+        if (eqHeaderTextRef.current) {
+          eqHeaderTextRef.current.textContent = `FULL-WIDTH BEAT EQ · ${Math.round(
+            idleRgb.bassEnergy01 * 100
+          )}%`;
+        }
+      };
+
+      applyIdle();
+
+      const shouldAnimate =
+        isPlaying && receiverPowered && !isStandby && !isDocumentHidden && !prefersReducedMotion;
+
+      if (!shouldAnimate) {
+        return () => {
+          if (vfdCanvas) {
+            vfdCanvas.width = 0;
+            vfdCanvas.height = 0;
+          }
+          if (eqCanvas) {
+            eqCanvas.width = 0;
+            eqCanvas.height = 0;
+          }
+        };
       }
-      if (beatFrameState.phaseSec > 0 && !prefersReducedMotion) {
-        return beatFrameState;
-      }
-      const volScale = Math.max(0.25, Math.min(1, volume));
-      const leftVu = Math.min(
-        1,
-        (0.62 + 0.28 * Math.abs(Math.sin(currentSecond * 2.1 + 0.4))) * volScale
-      );
-      const rightVu = Math.min(
-        1,
-        (0.6 + 0.3 * Math.abs(Math.cos(currentSecond * 1.9 + 0.8))) * volScale
-      );
-      return { leftVu, rightVu, phaseSec: currentSecond };
+
+      const speakerStepMs = effectiveLowPower ? 100 : 50; // <= 20fps speaker DOM updates
+
+      const unsubscribe = sharedAnimationClock.subscribe((frame) => {
+        if (frame.isIdleReset) {
+          applyIdle();
+          return;
+        }
+        const phaseSec = frame.nowMs / 1000;
+        const volScale = Math.max(0.25, Math.min(1, volume));
+        const synthL =
+          (0.62 +
+            0.26 * Math.abs(Math.sin(phaseSec * 4.2 + 0.4)) +
+            0.12 * Math.abs(Math.cos(phaseSec * 7.5))) *
+          volScale;
+        const synthR =
+          (0.6 +
+            0.28 * Math.abs(Math.cos(phaseSec * 3.9 + 0.8)) +
+            0.12 * Math.abs(Math.sin(phaseSec * 6.8))) *
+          volScale;
+        const leftVu = Math.min(1, Math.max(frame.vu.left * volScale, synthL));
+        const rightVu = Math.min(1, Math.max(frame.vu.right * volScale, synthR));
+
+        const bars = computeCdVfdSpectrumBars(leftVu, rightVu, phaseSec, grooveBassBoost, true);
+        drawVfdCanvas(bars, true);
+        drawEqCanvas(bars, true);
+
+        if (frame.nowMs - lastSpeakerUpdateMs >= speakerStepMs) {
+          lastSpeakerUpdateMs = frame.nowMs;
+          const rgb = computeCdSpeakerRgbGlow(
+            leftVu,
+            rightVu,
+            phaseSec,
+            rgbPreset,
+            grooveBassBoost,
+            true
+          );
+
+          const leftRefs = speakerRefsRef.current.left;
+          const rightRefs = speakerRefsRef.current.right;
+          if (leftRefs?.cone) leftRefs.cone.style.transform = `scale(${rgb.leftConeScale})`;
+          if (leftRefs?.dustCap) {
+            leftRefs.dustCap.style.transform = `translate3d(0, ${-rgb.leftDustCapOffsetPx}px, 0)`;
+          }
+          if (rightRefs?.cone) rightRefs.cone.style.transform = `scale(${rgb.rightConeScale})`;
+          if (rightRefs?.dustCap) {
+            rightRefs.dustCap.style.transform = `translate3d(0, ${-rgb.rightDustCapOffsetPx}px, 0)`;
+          }
+
+          const colorBucket = Math.floor(phaseSec * 2);
+          if (colorBucket !== lastColorBucket) {
+            lastColorBucket = colorBucket;
+            if (leftRefs?.ringGlow) leftRefs.ringGlow.style.borderColor = rgb.leftRingHex;
+            if (rightRefs?.ringGlow) rightRefs.ringGlow.style.borderColor = rgb.rightRingHex;
+            if (leftRefs?.portLeftGlow) {
+              leftRefs.portLeftGlow.style.background = `radial-gradient(circle, ${rgb.leftPortHex} 0%, transparent 72%)`;
+            }
+            if (leftRefs?.portRightGlow) {
+              leftRefs.portRightGlow.style.background = `radial-gradient(circle, ${rgb.leftPortHex} 0%, transparent 72%)`;
+            }
+            if (rightRefs?.portLeftGlow) {
+              rightRefs.portLeftGlow.style.background = `radial-gradient(circle, ${rgb.rightPortHex} 0%, transparent 72%)`;
+            }
+            if (rightRefs?.portRightGlow) {
+              rightRefs.portRightGlow.style.background = `radial-gradient(circle, ${rgb.rightPortHex} 0%, transparent 72%)`;
+            }
+            if (eqHeaderDotRef.current) eqHeaderDotRef.current.style.backgroundColor = rgb.leftRingHex;
+            if (rgbButtonDotRef.current) rgbButtonDotRef.current.style.backgroundColor = rgb.leftRingHex;
+            if (cdBayBacklightRef.current) {
+              cdBayBacklightRef.current.style.background = `radial-gradient(circle at 50% 50%, ${rgb.leftRingHex}38 0%, transparent 72%)`;
+            }
+            if (volumeRingRef.current) {
+              volumeRingRef.current.style.borderColor = `${rgb.leftRingHex}AA`;
+            }
+            if (eqHeaderTextRef.current) {
+              eqHeaderTextRef.current.textContent = `FULL-WIDTH BEAT EQ · ${Math.round(
+                rgb.bassEnergy01 * 100
+              )}%`;
+            }
+          }
+
+          if (leftRefs?.ringGlow) leftRefs.ringGlow.style.opacity = String(rgb.ringGlowOpacity);
+          if (rightRefs?.ringGlow) rightRefs.ringGlow.style.opacity = String(rgb.ringGlowOpacity);
+        }
+      });
+
+      return () => {
+        unsubscribe();
+        if (vfdCanvas) {
+          vfdCanvas.width = 0;
+          vfdCanvas.height = 0;
+        }
+        if (eqCanvas) {
+          eqCanvas.width = 0;
+          eqCanvas.height = 0;
+        }
+      };
     }, [
       isPlaying,
       receiverPowered,
       isStandby,
       isDocumentHidden,
-      volume,
-      currentSecond,
-      beatFrameState,
       prefersReducedMotion,
+      effectiveLowPower,
+      volume,
+      grooveBassBoost,
+      rgbPreset,
     ]);
 
     const handleSelectEqPreset = useCallback(
       (nextPreset: CdPresetEqMode) => {
-        triggerButtonHaptic(lowPowerMode);
+        triggerButtonHaptic(effectiveLowPower);
         setPresetEqMode(nextPreset);
         setEqBandGainsDb(getCdEqPresetBandGainsDb(nextPreset));
       },
-      [lowPowerMode]
+      [effectiveLowPower]
     );
 
     const handleAdjustEqBand = useCallback((bandIdx: number, nextDb: number) => {
@@ -458,18 +663,21 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
       setEqBandGainsDb((prev) => prev.map((v, idx) => (idx === bandIdx ? clamped : v)));
     }, []);
 
-    // 4-Stage Mechanical CD Tray Loading Choreography (~1,600ms)
+    // 4-Stage Mechanical CD Tray Loading Choreography (~1,600ms via 4 timeouts instead of 32ms polling)
     const [loadingElapsedMs, setLoadingElapsedMs] = useState<number | null>(null);
     const prevTrackIdRef = useRef<string>(track.id);
-    const loadingTimerRef = useRef<number | null>(null);
+    const loadingTimersRef = useRef<number[]>([]);
+
+    const clearLoadingTimers = useCallback(() => {
+      loadingTimersRef.current.forEach((id) => window.clearTimeout(id));
+      loadingTimersRef.current = [];
+    }, []);
 
     const startMechanicalLoadingSequence = useCallback(() => {
+      clearLoadingTimers();
       if (prefersReducedMotion || isDocumentHidden) {
         setLoadingElapsedMs(null);
         return;
-      }
-      if (loadingTimerRef.current !== null) {
-        window.clearInterval(loadingTimerRef.current);
       }
       if (vfdDipTimerRef.current !== null) {
         window.clearTimeout(vfdDipTimerRef.current);
@@ -480,27 +688,19 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
         vfdDipTimerRef.current = null;
       }, 145);
 
-      const startedAt = performance.now();
-      setLoadingElapsedMs(0);
-      loadingTimerRef.current = window.setInterval(() => {
-        const elapsed = performance.now() - startedAt;
-        if (elapsed >= CD_LOADING_TIMELINE_MS.laserReadEndMs + 80) {
-          setLoadingElapsedMs(null);
-          if (loadingTimerRef.current !== null) {
-            window.clearInterval(loadingTimerRef.current);
-            loadingTimerRef.current = null;
-          }
-        } else {
-          setLoadingElapsedMs(Math.round(elapsed));
-        }
-      }, 32);
-    }, [prefersReducedMotion, isDocumentHidden]);
+      setLoadingElapsedMs(160);
+      loadingTimersRef.current.push(
+        window.setTimeout(() => setLoadingElapsedMs(520), CD_LOADING_TIMELINE_MS.trayOpenEndMs),
+        window.setTimeout(() => setLoadingElapsedMs(920), CD_LOADING_TIMELINE_MS.discLoadEndMs),
+        window.setTimeout(() => setLoadingElapsedMs(1340), CD_LOADING_TIMELINE_MS.trayCloseEndMs),
+        window.setTimeout(() => setLoadingElapsedMs(null), CD_LOADING_TIMELINE_MS.laserReadEndMs)
+      );
+    }, [prefersReducedMotion, isDocumentHidden, clearLoadingTimers]);
 
     useEffect(() => {
       if (prevTrackIdRef.current !== track.id && !isStandby) {
         prevTrackIdRef.current = track.id;
         setIsTrayManuallyOpen(false);
-        // Rotate active disc slot indicator (1 -> 2 -> 3) on track change
         setActiveDiscSlot((prev) => ((prev % 3) + 1) as 1 | 2 | 3);
         retroAudio.triggerCdTrackChangeCue();
         startMechanicalLoadingSequence();
@@ -509,14 +709,12 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
 
     useEffect(() => {
       return () => {
-        if (loadingTimerRef.current !== null) {
-          window.clearInterval(loadingTimerRef.current);
-        }
+        clearLoadingTimers();
         if (vfdDipTimerRef.current !== null) {
           window.clearTimeout(vfdDipTimerRef.current);
         }
       };
-    }, []);
+    }, [clearLoadingTimers]);
 
     const stagePose = useMemo(() => {
       if (isTrayManuallyOpen) {
@@ -541,58 +739,11 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
       );
     }, [isTrayManuallyOpen, loadingElapsedMs, isPlaying, receiverPowered, isStandby]);
 
-    // VFD 11-band spectrum analyzer bars (driven at 60fps by visualLevels.phaseSec)
-    const vfdSpectrumBars = useMemo(
-      () =>
-        computeCdVfdSpectrumBars(
-          visualLevels.leftVu,
-          visualLevels.rightVu,
-          visualLevels.phaseSec,
-          grooveBassBoost,
-          isPlaying && receiverPowered && !isStandby && !isDocumentHidden
-        ),
-      [
-        visualLevels.leftVu,
-        visualLevels.rightVu,
-        visualLevels.phaseSec,
-        grooveBassBoost,
-        isPlaying,
-        receiverPowered,
-        isStandby,
-        isDocumentHidden,
-      ]
-    );
-
-    // Dynamic RGB Speaker Lighting & Cone Excursion (scale 1.0 to 1.07)
-    const rgbSpeakerState = useMemo(
-      () =>
-        computeCdSpeakerRgbGlow(
-          visualLevels.leftVu,
-          visualLevels.rightVu,
-          visualLevels.phaseSec,
-          rgbPreset,
-          grooveBassBoost,
-          isPlaying && receiverPowered && !isStandby && !isDocumentHidden
-        ),
-      [
-        visualLevels.leftVu,
-        visualLevels.rightVu,
-        visualLevels.phaseSec,
-        rgbPreset,
-        grooveBassBoost,
-        isPlaying,
-        receiverPowered,
-        isStandby,
-        isDocumentHidden,
-      ]
-    );
-
     const vfdFilament = useMemo(
       () => computeCdVfdFilamentState(nightMode, vfdFilamentDip),
       [nightMode, vfdFilamentDip]
     );
 
-    // Artwork resolution for the optical disc label and draggable jewel case sleeve
     const [failedArtCount, setFailedArtCount] = useState(0);
     useEffect(() => {
       setFailedArtCount(0);
@@ -614,7 +765,6 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
     });
     const holderWasDraggedRef = useRef<boolean>(false);
 
-    // Interactive Master Volume Dial Dragging (circular pointer angle + vertical drag)
     const volumeDialDragRef = useRef<{
       active: boolean;
       startX: number;
@@ -632,7 +782,7 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
     });
 
     const handleToggleTrayEject = () => {
-      triggerButtonHaptic(lowPowerMode);
+      triggerButtonHaptic(effectiveLowPower);
       const nextOpen = !isTrayManuallyOpen;
       setIsTrayManuallyOpen(nextOpen);
       retroAudio.triggerCdTrayServoSound(nextOpen);
@@ -642,7 +792,7 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
     };
 
     const handleSelectDiscSlot = (slot: 1 | 2 | 3) => {
-      triggerButtonHaptic(lowPowerMode);
+      triggerButtonHaptic(effectiveLowPower);
       setActiveDiscSlot(slot);
       retroAudio.triggerCdLaserSpinUpSound();
       if (slot !== activeDiscSlot && !isStandby) {
@@ -651,15 +801,13 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
     };
 
     const handleCycleRgbPreset = () => {
-      triggerButtonHaptic(lowPowerMode);
+      triggerButtonHaptic(effectiveLowPower);
       setRgbPreset((prev) => getNextCdRgbPreset(prev));
       retroAudio.triggerCdLaserSpinUpSound();
     };
 
     const volumePct = Math.round(Math.max(0, Math.min(1, volume)) * 100);
     const volumeDialAngleDeg = -135 + (volumePct / 100) * 270;
-    const safeDuration = Math.max(1, track.durationSec || 1);
-    const remainingSec = Math.max(0, safeDuration - currentSecond);
 
     return (
       <section
@@ -667,10 +815,6 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
         aria-label="2000s Sony Mini Hi-Fi 3-Disc Component Audio System"
         className="panel-contain relative w-full h-full min-h-0 flex flex-col justify-between select-none overflow-hidden"
       >
-        {/* =========================================================================
-            1.1 EXACT THREE-COLUMN PROPORTIONS & FLUSH COMPONENT ALIGNMENT (34% | 32% | 34%)
-            Left Speaker (34%) | Central Receiver/CD Unit (32%) | Right Speaker (34%)
-            ========================================================================= */}
         <div
           id="cd-hifi-shelf-system"
           data-system-proportions="34-32-34"
@@ -679,32 +823,19 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
           {/* LEFT BOOKSHELF SPEAKER (34% Width) */}
           <BookshelfKevlarSpeaker
             side="left"
-            coneScale={rgbSpeakerState.leftConeScale}
-            dustCapOffsetPx={rgbSpeakerState.leftDustCapOffsetPx}
-            ringRgbHex={rgbSpeakerState.leftRingHex}
-            portRgbHex={rgbSpeakerState.leftPortHex}
-            ringGlowOpacity={rgbSpeakerState.ringGlowOpacity}
-            portGlowOpacity={rgbSpeakerState.portGlowOpacity}
             grooveBassBoost={grooveBassBoost}
-            prefersReducedMotion={prefersReducedMotion}
             compact={compactLandscape}
+            registerRefs={registerSpeakerRefs}
           />
 
-          {/* =====================================================================
-              1.3 CENTRAL RECEIVER UNIT (32% Width)
-              - Top SONY Chrome Badge + Smoked-Acrylic VFD Window + 2x3 Silver Rocker Bars
-              - Middle: Left & Right Vertical Utility Strips Flanking Dead-Center Master Volume Knob
-              - Lower Half: Enlarged Smoked-Glass CD Playing Bay & 4-Stage Loading Animation
-              ===================================================================== */}
+          {/* CENTRAL RECEIVER UNIT (32% Width) */}
           <div
             id="cd-receiver-unit"
             data-receiver-width-pct={CD_HIFI_SYSTEM_PROPORTIONS.centerReceiverWidthPct}
             className="h-full min-h-0 flex flex-col justify-between select-none"
           >
             <div className="cd-silver-fascia relative flex-1 min-h-0 w-full rounded-[4px] px-1.5 py-1.5 sm:px-2 sm:py-2 flex flex-col justify-between gap-1 overflow-hidden">
-              {/* TOP SECTION: SONY Chrome Badge + Smoked-Acrylic VFD + 2 Rows of 3 Silver Rocker Buttons */}
               <div className="w-full flex flex-col gap-1 shrink-0">
-                {/* Top Header Strip with Power Standby Button, SONY Chrome Emblem & 3CD Badge */}
                 <div className="flex items-center justify-between px-1 gap-1">
                   <div className="flex items-center gap-1 min-w-0">
                     <button
@@ -712,7 +843,7 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                       type="button"
                       aria-pressed={receiverPowered}
                       onClick={() => {
-                        triggerButtonHaptic(lowPowerMode);
+                        triggerButtonHaptic(effectiveLowPower);
                         setReceiverPowered((prev) => !prev);
                         onToggleNightMode?.();
                       }}
@@ -757,7 +888,6 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                   }}
                   className="cd-vfd-window relative rounded-[5px] px-2 py-1 flex flex-col justify-between gap-0.5 shrink-0 overflow-hidden"
                 >
-                  {/* Top Row: Disc Indicators (DISC 1/2/3) + Track / Time Counter (`13   54:34`) */}
                   <div className="flex items-center justify-between gap-1 border-b border-[#1E293B] pb-0.5">
                     <div className="flex items-center gap-0.5">
                       {([1, 2, 3] as const).map((slotNum) => {
@@ -780,27 +910,19 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                       </span>
                     </div>
 
-                    {/* VFD Amber/Cyan Track & Elapsed Time Counter */}
-                    <div
-                      id="cd-vfd-time-readout"
-                      className="font-mono text-[9.5px] sm:text-[11px] font-bold tracking-[0.12em] tabular-nums flex items-center gap-1"
-                    >
-                      <span className="cd-vfd-amber-glow">
-                        {receiverPowered ? String(activeDiscSlot).padStart(2, '0') : '--'}
-                      </span>
-                      <span className="cd-vfd-cyan-glow">
-                        {!receiverPowered
-                          ? '--:--'
-                          : stagePose.phase !== 'spinning-play' && stagePose.phase !== 'closed-idle'
-                            ? stagePose.vfdStatusLabel
-                            : vfdDisplayMode === 'TIME_REMAIN'
-                              ? `-${formatDuration(remainingSec)}`
-                              : formatDuration(currentSecond)}
-                      </span>
-                    </div>
+                    <CdVfdTimeReadout
+                      receiverPowered={receiverPowered}
+                      activeDiscSlot={activeDiscSlot}
+                      vfdStatusLabel={stagePose.vfdStatusLabel}
+                      showStatusLabel={
+                        stagePose.phase !== 'spinning-play' && stagePose.phase !== 'closed-idle'
+                      }
+                      vfdDisplayMode={vfdDisplayMode}
+                      durationSec={track.durationSec}
+                    />
                   </div>
 
-                  {/* Live Bouncing VFD Spectrum Bars + Track Scroller */}
+                  {/* Live VFD Spectrum Canvas + Track Scroller */}
                   <div className="flex items-end justify-between gap-1.5 min-h-[24px] sm:min-h-[28px]">
                     <div className="min-w-0 flex-1 flex flex-col justify-between">
                       <div className="font-mono text-[7.5px] sm:text-[8.5px] font-bold uppercase tracking-wider truncate cd-vfd-cyan-glow">
@@ -810,68 +932,39 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                             ? 'NO DISC · CONNECT SPOTIFY'
                             : `${track.title} — ${track.artist}`}
                       </div>
-                      {/* Optical Seek Scrubber inside VFD */}
-                      <input
-                        id="cd-vfd-seek-bar"
-                        type="range"
-                        min={0}
-                        max={safeDuration}
-                        step={1}
-                        value={Math.min(currentSecond, safeDuration)}
+                      <CdVfdSeekBar
+                        durationSec={track.durationSec}
                         disabled={isStandby || !receiverPowered}
-                        onChange={(e) => onSeek(Number(e.target.value))}
-                        aria-label="CD Optical Track Seek Bar"
-                        className="w-full h-1 mt-0.5 accent-[#00F0FF] bg-[#0F172A] rounded cursor-pointer"
+                        onSeek={onSeek}
                       />
                     </div>
 
-                    {/* 11-Band VFD Fluorescent Bar Matrix */}
                     <div
                       id="cd-vfd-spectrum-matrix"
                       aria-hidden="true"
-                      className="flex items-end gap-[1.5px] h-[20px] sm:h-[24px] px-1 py-0.5 rounded bg-[#030508] border border-[#1E293B] shrink-0"
+                      className="flex items-end h-[20px] sm:h-[24px] px-1 py-0.5 rounded bg-[#030508] border border-[#1E293B] shrink-0"
                     >
-                      {vfdSpectrumBars.slice(0, 8).map((bar) => (
-                        <div
-                          key={bar.bandIndex}
-                          className="w-[4px] sm:w-[5px] h-full flex flex-col-reverse justify-between gap-[1px]"
-                        >
-                          {Array.from({ length: 8 }, (_, segIdx) => {
-                            const segNum = segIdx + 1;
-                            const isLit = receiverPowered && segNum <= bar.litSegments;
-                            const isPeak = receiverPowered && segNum === bar.peakSegment;
-                            return (
-                              <span
-                                key={segIdx}
-                                className={`w-full h-[1.5px] rounded-[0.5px] ${
-                                  isPeak
-                                    ? 'bg-[#FF3B30]'
-                                    : isLit
-                                      ? segNum >= 7
-                                        ? 'bg-[#FF9F0A]'
-                                        : 'bg-[#00F0FF]'
-                                      : 'bg-[#0F172A]'
-                                }`}
-                              />
-                            );
-                          })}
-                        </div>
-                      ))}
+                      <canvas
+                        ref={vfdCanvasRef}
+                        width={48}
+                        height={24}
+                        style={{ imageRendering: 'pixelated' }}
+                        className="w-[42px] sm:w-[48px] h-full block"
+                      />
                     </div>
                   </div>
                 </div>
 
-                {/* TWO ROWS OF THREE HORIZONTAL BRUSHED-SILVER TACTILE ROCKER BUTTONS BELOW VFD */}
+                {/* TWO ROWS OF THREE BRUSHED-SILVER TACTILE ROCKER BUTTONS BELOW VFD */}
                 <div
                   id="cd-vfd-rocker-bars"
                   className="grid grid-cols-3 gap-1 pt-0.5 shrink-0"
                 >
-                  {/* Row 1: TUNER/BAND | FUNCTION | GROOVE */}
                   <button
                     id="cd-rocker-tuner-band"
                     type="button"
                     onClick={() => {
-                      triggerButtonHaptic(lowPowerMode);
+                      triggerButtonHaptic(effectiveLowPower);
                       setTunerBandLabel((prev) =>
                         prev === 'CD' ? 'FM 101.5' : prev === 'FM 101.5' ? 'AM 980' : 'CD'
                       );
@@ -885,7 +978,7 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                     id="cd-rocker-function"
                     type="button"
                     onClick={() => {
-                      triggerButtonHaptic(lowPowerMode);
+                      triggerButtonHaptic(effectiveLowPower);
                       onScratch('classic');
                     }}
                     className="cd-silver-rocker-btn h-[16px] sm:h-[18px] rounded-[2px] font-mono text-[5.5px] sm:text-[6.5px] font-extrabold text-[#0F172A] tracking-tighter flex items-center justify-center cursor-pointer active:translate-y-[1px]"
@@ -898,7 +991,7 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                     type="button"
                     aria-pressed={grooveBassBoost}
                     onClick={() => {
-                      triggerButtonHaptic(lowPowerMode);
+                      triggerButtonHaptic(effectiveLowPower);
                       setGrooveBassBoost((prev) => !prev);
                     }}
                     className={`h-[16px] sm:h-[18px] rounded-[2px] border font-mono text-[5.5px] sm:text-[6.5px] font-extrabold tracking-tighter flex items-center justify-center gap-0.5 cursor-pointer active:translate-y-[1px] ${
@@ -910,13 +1003,12 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                     <span>GROOVE</span>
                   </button>
 
-                  {/* Row 2: PLAY MODE | REPEAT | DISPLAY */}
                   <button
                     id="cd-btn-shuffle"
                     type="button"
                     aria-pressed={shuffleEnabled}
                     onClick={() => {
-                      triggerButtonHaptic(lowPowerMode);
+                      triggerButtonHaptic(effectiveLowPower);
                       onToggleShuffle();
                     }}
                     aria-label="Toggle Play Mode / Shuffle"
@@ -935,7 +1027,7 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                     type="button"
                     aria-pressed={repeatOne}
                     onClick={() => {
-                      triggerButtonHaptic(lowPowerMode);
+                      triggerButtonHaptic(effectiveLowPower);
                       onToggleRepeatOne();
                     }}
                     aria-label="Toggle Repeat Track"
@@ -953,7 +1045,7 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                     id="cd-vfd-display-mode-btn"
                     type="button"
                     onClick={() => {
-                      triggerButtonHaptic(lowPowerMode);
+                      triggerButtonHaptic(effectiveLowPower);
                       const nextMode: CdVfdDisplayMode =
                         vfdDisplayMode === 'SPECTRUM'
                           ? 'TIME_REMAIN'
@@ -969,7 +1061,7 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                   </button>
                 </div>
 
-                {/* 2.3 100% FULL-WIDTH BEAT-SYNCHRONIZED MIDDLE EQUALIZER SCREEN */}
+                {/* 100% FULL-WIDTH BEAT-SYNCHRONIZED MIDDLE EQUALIZER SCREEN (Canvas backed + interactive overlay sliders) */}
                 <div
                   id="cd-full-width-equalizer"
                   data-eq-preset={presetEqMode}
@@ -977,18 +1069,18 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                   aria-label="Full-Width 7-Band Graphic Equalizer"
                   className="cd-full-width-eq-deck -mx-1.5 sm:-mx-2 w-[calc(100%+12px)] sm:w-[calc(100%+16px)] rounded-none border-x-0 px-2 py-1 flex flex-col gap-1 shrink-0"
                 >
-                  {/* Top Bar: Full-Width EQ Header + Live Bass Pulse Readout + Preset Selector Pills */}
                   <div className="w-full flex items-center justify-between gap-1 border-b border-[#1E293B] pb-0.5">
                     <div className="flex items-center gap-1 min-w-0">
                       <span
-                        style={{
-                          backgroundColor: rgbSpeakerState.leftRingHex,
-                          boxShadow: `0 0 6px ${rgbSpeakerState.leftRingHex}`,
-                        }}
+                        ref={eqHeaderDotRef}
+                        style={{ backgroundColor: '#00F0FF' }}
                         className="w-1.5 h-1.5 rounded-full shrink-0"
                       />
-                      <span className="font-mono text-[5.5px] sm:text-[6px] font-extrabold tracking-[0.14em] text-[#00F0FF] uppercase truncate">
-                        FULL-WIDTH BEAT EQ · {Math.round(rgbSpeakerState.bassEnergy01 * 100)}%
+                      <span
+                        ref={eqHeaderTextRef}
+                        className="font-mono text-[5.5px] sm:text-[6px] font-extrabold tracking-[0.14em] text-[#00F0FF] uppercase truncate"
+                      >
+                        FULL-WIDTH BEAT EQ · 12%
                       </span>
                     </div>
                     <div className="flex items-center gap-0.5">
@@ -1013,91 +1105,72 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                     </div>
                   </div>
 
-                  {/* Full-Width 7-Band Interactive Equalizer Sliders + Live Beat-Reactive Multi-Segment Bars & Peak-Hold Caps */}
-                  <div className="w-full grid grid-cols-7 gap-1 items-end pt-0.5">
-                    {CD_FULL_WIDTH_EQ_BANDS.map((freqLabel, bandIdx) => {
-                      const gainDb = eqBandGainsDb[bandIdx] ?? 0;
-                      const fillPct = Math.round(((gainDb + 12) / 24) * 100);
-                      const specBar = vfdSpectrumBars[bandIdx];
-                      const litSegments = receiverPowered && specBar ? specBar.litSegments : 1;
-                      const peakSegment = receiverPowered && specBar ? specBar.peakSegment : 1;
+                  {/* Full-Width 7-Band Interactive Equalizer Sliders + Shared Pixelated Spectrum Canvas */}
+                  <div className="relative w-full pt-0.5">
+                    <canvas
+                      ref={eqCanvasRef}
+                      width={140}
+                      height={28}
+                      aria-hidden="true"
+                      style={{ imageRendering: 'pixelated' }}
+                      className="pointer-events-none absolute top-0.5 left-0 w-full h-[24px] sm:h-[28px] rounded-[2px] bg-[#04070C]"
+                    />
+                    <div className="relative z-10 w-full grid grid-cols-7 gap-1 items-end">
+                      {CD_FULL_WIDTH_EQ_BANDS.map((freqLabel, bandIdx) => {
+                        const gainDb = eqBandGainsDb[bandIdx] ?? 0;
+                        const fillPct = Math.round(((gainDb + 12) / 24) * 100);
 
-                      return (
-                        <div
-                          key={freqLabel}
-                          data-eq-band={freqLabel}
-                          data-eq-gain-db={gainDb}
-                          data-eq-lit-segments={litSegments}
-                          className="relative flex flex-col items-center gap-0.5 min-w-0"
-                        >
-                          {/* Vertical Fader Track + Live Beat-Synchronized 10-Segment Bar & Peak-Hold Cap */}
+                        return (
                           <div
-                            role="slider"
-                            tabIndex={0}
-                            aria-label={`${freqLabel} Equalizer Band (${gainDb >= 0 ? `+${gainDb}` : gainDb} dB)`}
-                            aria-valuemin={-12}
-                            aria-valuemax={12}
-                            aria-valuenow={gainDb}
-                            onClick={(e) => {
-                              const rect = e.currentTarget.getBoundingClientRect();
-                              if (rect.height <= 0) return;
-                              const ratio = 1 - (e.clientY - rect.top) / rect.height;
-                              handleAdjustEqBand(bandIdx, -12 + ratio * 24);
-                            }}
-                            className="relative w-full h-[24px] sm:h-[28px] rounded-[2px] bg-[#04070C] border border-[#1E293B] p-[1.5px] flex flex-col-reverse justify-between gap-[1px] overflow-hidden cursor-ns-resize"
+                            key={freqLabel}
+                            data-eq-band={freqLabel}
+                            data-eq-gain-db={gainDb}
+                            className="relative flex flex-col items-center gap-0.5 min-w-0"
                           >
-                            {Array.from({ length: 10 }, (_, segIdx) => {
-                              const segNum = segIdx + 1;
-                              const isLit = segNum <= litSegments;
-                              const isPeakCap = segNum === peakSegment;
-                              return (
-                                <span
-                                  key={segIdx}
-                                  className={`w-full flex-1 rounded-[0.5px] transition-colors duration-75 ${
-                                    isPeakCap
-                                      ? 'bg-[#FF3B30] shadow-[0_0_4px_#FF3B30]'
-                                      : isLit
-                                        ? segNum >= 8
-                                          ? 'bg-[#FF9F0A]'
-                                          : 'bg-[#00F0FF]'
-                                        : 'bg-[#0F172A]/80'
-                                  }`}
-                                />
-                              );
-                            })}
-                            {/* 0dB Center Detent Line */}
-                            <span
-                              aria-hidden="true"
-                              className="pointer-events-none absolute inset-x-0 top-1/2 h-[1px] bg-white/25"
-                            />
-                            {/* Glowing LED Fader Cap */}
-                            <span
-                              style={{
-                                bottom: `calc(${fillPct}% - 2.5px)`,
-                                boxShadow: '0 0 6px #00F0FF',
+                            <div
+                              role="slider"
+                              tabIndex={0}
+                              aria-label={`${freqLabel} Equalizer Band (${gainDb >= 0 ? `+${gainDb}` : gainDb} dB)`}
+                              aria-valuemin={-12}
+                              aria-valuemax={12}
+                              aria-valuenow={gainDb}
+                              onClick={(e) => {
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                if (rect.height <= 0) return;
+                                const ratio = 1 - (e.clientY - rect.top) / rect.height;
+                                handleAdjustEqBand(bandIdx, -12 + ratio * 24);
                               }}
-                              className="pointer-events-none absolute inset-x-[1.5px] h-[4.5px] rounded-[1px] bg-gradient-to-b from-[#F8FAFC] to-[#94A3B8] border border-[#00F0FF]"
-                            />
+                              className="relative w-full h-[24px] sm:h-[28px] rounded-[2px] border border-[#1E293B]/90 overflow-hidden cursor-ns-resize"
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-x-0 top-1/2 h-[1px] bg-white/25"
+                              />
+                              <span
+                                style={{
+                                  bottom: `calc(${fillPct}% - 2.5px)`,
+                                  boxShadow: '0 0 6px #00F0FF',
+                                }}
+                                className="pointer-events-none absolute inset-x-[1.5px] h-[4.5px] rounded-[1px] bg-gradient-to-b from-[#F8FAFC] to-[#94A3B8] border border-[#00F0FF]"
+                              />
+                            </div>
+                            <span className="font-mono text-[4.5px] sm:text-[5px] font-bold text-[#94A3B8] tracking-tighter leading-none truncate">
+                              {freqLabel}
+                            </span>
                           </div>
-                          <span className="font-mono text-[4.5px] sm:text-[5px] font-bold text-[#94A3B8] tracking-tighter leading-none truncate">
-                            {freqLabel}
-                          </span>
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               </div>
 
-              {/* =================================================================
-                  MIDDLE SECTION: DEAD-CENTER MASTER VOLUME ROTARY KNOB + SINGLE UNIFIED HORIZONTAL FLUSH TOUCH BAR
-                  ================================================================= */}
+              {/* MIDDLE SECTION: DEAD-CENTER MASTER VOLUME ROTARY KNOB + UNIFIED FLUSH TOUCH BAR */}
               <div
                 id="cd-center-volume-stage"
                 data-volume-axis="dead-center"
                 className="relative w-full flex flex-col items-center justify-between gap-1 my-0.5 shrink-0"
               >
-                {/* DEAD-CENTER FOCAL POINT: Oversized Machined Master Volume Dial Surrounded by Concentric Lathed Rings & Radial Ticks */}
                 <div className="relative w-full flex flex-col items-center justify-center z-20">
                   <div
                     id="cd-master-volume-well"
@@ -1113,15 +1186,14 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                     }}
                     className="cd-master-volume-well cd-concentric-lathed-ring relative mx-auto w-[84px] h-[84px] sm:w-[104px] sm:h-[104px] rounded-full p-[4px] flex items-center justify-center select-none"
                   >
-                    {/* Deep Matte-Black Inner Well with Active Illuminated Radial Calibration Arc & Laser-Etched dB Scale */}
                     <div className="relative w-full h-full rounded-full bg-[#06080C] border border-[#475569] shadow-[inset_0_5px_14px_rgba(0,0,0,0.96)] flex items-center justify-center">
-                      {/* Illuminated Active Calibration Ring Proportional to Volume */}
                       <div
+                        ref={volumeArcRef}
                         aria-hidden="true"
                         style={{
                           background: `conic-gradient(from -135deg, ${
                             volumePct > 85 ? '#FF3B30' : '#00F0FF'
-                          } 0deg, ${rgbSpeakerState.leftRingHex} ${Math.max(
+                          } 0deg, #00F0FF ${Math.max(
                             4,
                             Math.round((volumePct / 100) * 270)
                           )}deg, rgba(148,163,184,0.14) ${Math.max(
@@ -1134,20 +1206,19 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                         }}
                         className="pointer-events-none absolute inset-[2px] rounded-full"
                       />
-                      {/* Illuminated Radial Calibration Ticks */}
                       <div
                         aria-hidden="true"
                         className="pointer-events-none absolute inset-[4px] rounded-full border border-dashed border-white/45"
                       />
                       <div
+                        ref={volumeRingRef}
                         aria-hidden="true"
                         style={{
-                          borderColor: `${rgbSpeakerState.leftRingHex}AA`,
-                          boxShadow: `0 0 12px ${rgbSpeakerState.leftRingHex}55, inset 0 0 8px ${rgbSpeakerState.leftRingHex}33`,
+                          borderColor: '#00F0FFAA',
+                          boxShadow: '0 0 10px #00F0FF44, inset 0 0 6px #00F0FF22',
                         }}
                         className="pointer-events-none absolute inset-[7px] rounded-full border-[1.5px]"
                       />
-                      {/* Laser-Etched Decibel Markings & Integrated VFD VOL Readout */}
                       <span
                         aria-hidden="true"
                         className="pointer-events-none absolute bottom-1.5 left-2 font-mono text-[4px] font-bold text-[#94A3B8]"
@@ -1174,7 +1245,6 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                         VOL {String(volumePct).padStart(2, '0')}
                       </span>
 
-                      {/* Machined Brushed-Aluminum Master Volume Rotary Knob with Concentric Lathed Grooves */}
                       <div
                         id="cd-master-volume-dial"
                         data-no-drawer-swipe="true"
@@ -1251,7 +1321,7 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                   </div>
                 </div>
 
-                {/* SINGLE UNIFIED CENTERED FLUSH HORIZONTAL TOUCH BAR: PREV | PLAY/PAUSE | STOP | NEXT | EJECT | RGB | EQ */}
+                {/* SINGLE UNIFIED CENTERED FLUSH HORIZONTAL TOUCH BAR */}
                 <div
                   id="cd-center-touch-bar"
                   role="toolbar"
@@ -1262,7 +1332,7 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                     id="cd-btn-prev"
                     type="button"
                     onClick={() => {
-                      triggerButtonHaptic(lowPowerMode);
+                      triggerButtonHaptic(effectiveLowPower);
                       onPrevious();
                     }}
                     aria-label="Previous CD Track"
@@ -1278,7 +1348,7 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                     type="button"
                     aria-pressed={isPlaying}
                     onClick={() => {
-                      triggerButtonHaptic(lowPowerMode);
+                      triggerButtonHaptic(effectiveLowPower);
                       onTogglePlay();
                     }}
                     aria-label={isPlaying ? 'Pause CD Playback' : 'Play CD Playback'}
@@ -1297,7 +1367,7 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                     id="cd-btn-stop"
                     type="button"
                     onClick={() => {
-                      triggerButtonHaptic(lowPowerMode);
+                      triggerButtonHaptic(effectiveLowPower);
                       onStop();
                     }}
                     aria-label="Stop CD Playback"
@@ -1312,7 +1382,7 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                     id="cd-btn-next"
                     type="button"
                     onClick={() => {
-                      triggerButtonHaptic(lowPowerMode);
+                      triggerButtonHaptic(effectiveLowPower);
                       onNext();
                     }}
                     aria-label="Next CD Track"
@@ -1347,19 +1417,17 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                     id="cd-rgb-preset-btn"
                     type="button"
                     onClick={handleCycleRgbPreset}
-                    title={`RGB Mode: ${rgbSpeakerState.presetLabel}`}
-                    aria-label={`Cycle RGB Speaker Illumination (${rgbSpeakerState.presetLabel})`}
+                    title={`RGB Mode: ${rgbPreset}`}
+                    aria-label={`Cycle RGB Speaker Illumination (${rgbPreset})`}
                     className="cd-touch-bar-btn flex flex-col items-center justify-center gap-[1px] text-[#F8FAFC] cursor-pointer active:translate-y-[0.5px]"
                   >
                     <span
-                      style={{
-                        backgroundColor: rgbSpeakerState.leftRingHex,
-                        boxShadow: `0 0 6px ${rgbSpeakerState.leftRingHex}`,
-                      }}
+                      ref={rgbButtonDotRef}
+                      style={{ backgroundColor: '#00F0FF' }}
                       className="w-1.5 h-[2px] rounded-full"
                     />
                     <span className="flex items-center gap-[1px]">
-                      <Sparkles style={{ color: rgbSpeakerState.leftRingHex }} className="w-2 h-2" />
+                      <Sparkles className="w-2 h-2 text-[#00F0FF]" />
                       <span className="font-mono text-[4.5px] font-extrabold leading-none">RGB</span>
                     </span>
                   </button>
@@ -1383,18 +1451,12 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                 </div>
               </div>
 
-              {/* =================================================================
-                  LOWER HALF: ENLARGED CD PLAYING AREA / DISC COMPARTMENT
-                  & 4-STAGE MECHANICAL CD LOADING ANIMATION (~1,600ms)
-                  ================================================================= */}
+              {/* LOWER HALF: ENLARGED CD PLAYING AREA / DISC COMPARTMENT */}
               <div
                 id="cd-changer-drawer"
                 data-tray-phase={stagePose.phase}
-                data-tray-extension={stagePose.trayExtension01}
-                data-tray-tilt-deg={stagePose.trayTiltDeg}
                 className="relative flex-1 min-h-[146px] sm:min-h-[196px] w-full rounded-[7px] bg-gradient-to-b from-[#1D222B] via-[#101319] to-[#080A0E] border-2 border-[#475569] p-1.5 sm:p-2 flex flex-col gap-1.5 overflow-hidden shadow-[0_6px_16px_rgba(0,0,0,0.85)]"
               >
-                {/* Top Quick-Select Buttons: DISC 1 | DISC 2 | DISC 3 | EX-CHANGE | OPEN/CLOSE ⏏ */}
                 <div className="flex items-center justify-between gap-1 shrink-0">
                   <div className="flex items-center gap-0.5 sm:gap-1">
                     {([1, 2, 3] as const).map((slotNum) => {
@@ -1431,7 +1493,7 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                       id="cd-changer-exchange-btn"
                       type="button"
                       onClick={() => {
-                        triggerButtonHaptic(lowPowerMode);
+                        triggerButtonHaptic(effectiveLowPower);
                         const nextSlot = ((activeDiscSlot % 3) + 1) as 1 | 2 | 3;
                         setActiveDiscSlot(nextSlot);
                         retroAudio.triggerCdLaserSpinUpSound();
@@ -1459,26 +1521,23 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                   </div>
                 </div>
 
-                {/* 2.1 ENLARGED SMOKED-GLASS ILLUMINATED TRANSPARENT CD VIEWING WINDOW & OVERSIZED DEAD-CENTER ROTATING COMPACT DISC */}
                 <div
                   id="cd-enlarged-playing-window"
                   data-center-disc-diameter-pct={CD_HIFI_SYSTEM_PROPORTIONS.centerDiscDiameterPct}
                   style={{ perspective: '700px' }}
                   className="cd-smoked-disc-window relative flex-1 min-h-[124px] sm:min-h-[168px] w-full rounded-[6px] flex items-center justify-center px-2 sm:px-3 overflow-hidden"
                 >
-                  {/* Internal Ambient RGB + Cyan Bay Backlight */}
                   <div
+                    ref={cdBayBacklightRef}
                     aria-hidden="true"
                     style={{
-                      background: `radial-gradient(circle at 50% 50%, ${rgbSpeakerState.leftRingHex}38 0%, transparent 72%)`,
+                      background: 'radial-gradient(circle at 50% 50%, #00F0FF38 0%, transparent 72%)',
                     }}
                     className="pointer-events-none absolute inset-0 z-0"
                   />
 
-                  {/* Left Stage 4 Crimson 780nm Laser Pickup Assembly & Clamping Indicator (Anchored Top-Left Corner) */}
                   <div
                     id="cd-optical-laser-pickup"
-                    data-laser-pulse={stagePose.laserFocusPulse01}
                     className="pointer-events-none absolute top-1.5 left-1.5 z-10 flex flex-col items-start gap-0.5"
                   >
                     <div className="flex items-center gap-1">
@@ -1512,7 +1571,7 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                     </div>
                   </div>
 
-                  {/* OVERSIZED DEAD-CENTER MOTORIZED CD DRAWER TRAY & SPINNING HOLOGRAPHIC COMPACT DISC */}
+                  {/* MOTORIZED CD DRAWER TRAY & SPINNING HOLOGRAPHIC COMPACT DISC */}
                   <div
                     id="cd-motorized-tray-assembly"
                     data-zero-offset-trajectory="true"
@@ -1531,7 +1590,6 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                     className="cd-concentric-lathed-ring relative z-10 mx-auto w-[124px] h-[124px] sm:w-[164px] sm:h-[164px] rounded-full p-[3px] border-2 border-[#64748B] shadow-[0_10px_24px_rgba(0,0,0,0.94)] flex items-center justify-center shrink-0"
                   >
                     <div className="relative w-full h-full rounded-full bg-[#0D1118] border border-[#334155] flex items-center justify-center">
-                      {/* Molded Tray Guide Pins */}
                       <span
                         aria-hidden="true"
                         className="pointer-events-none absolute top-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-[#94A3B8]"
@@ -1541,7 +1599,6 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                         className="pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-[#94A3B8]"
                       />
 
-                      {/* Oversized Holographic Rainbow Polycarbonate Compact Disc with Full-Bleed Printed Album Art Label */}
                       <div
                         id="cd-optical-disc"
                         data-spinning={stagePose.discSpinDurationSec > 0 ? 'true' : 'false'}
@@ -1563,7 +1620,6 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                         }}
                         className="vinyl-platter-gpu-spin cd-optical-disc-rainbow relative w-[93%] h-[93%] rounded-full flex items-center justify-center overflow-hidden"
                       >
-                        {/* Full-Bleed Printed Album Art Label Ring */}
                         {!artState.isPlaceholder && artState.activeUrl && (
                           <img
                             src={artState.activeUrl}
@@ -1574,12 +1630,10 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                             className="pointer-events-none absolute inset-[4%] w-[92%] h-[92%] rounded-full object-cover opacity-82 mix-blend-multiply"
                           />
                         )}
-                        {/* Prismatic Rainbow Polycarbonate Ring Highlight */}
                         <div
                           aria-hidden="true"
                           className="pointer-events-none absolute inset-[2%] rounded-full border border-white/45"
                         />
-                        {/* Transparent Inner Clamping Ring & Dead-Center Magnetic Spindle Hub */}
                         <div className="relative z-10 w-[28%] h-[28%] rounded-full bg-[#E2E8F0]/85 border border-white/95 flex items-center justify-center shadow-inner">
                           <div
                             style={{
@@ -1592,7 +1646,7 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                     </div>
                   </div>
 
-                  {/* 2.5 PHOTOREALISTIC CD JEWEL CASE SLEEVE (#album-art-holder-box, docked bottom-right corner) */}
+                  {/* PHOTOREALISTIC CD JEWEL CASE SLEEVE */}
                   <div
                     id="album-art-holder-box"
                     role="button"
@@ -1663,7 +1717,6 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                     }}
                     className="absolute bottom-1.5 right-1.5 z-20 w-[56px] h-[48px] sm:w-[66px] sm:h-[58px] rounded-[3px] bg-[#18202C] border border-white/55 shadow-[0_8px_18px_rgba(0,0,0,0.88)] flex items-stretch overflow-hidden cursor-grab active:cursor-grabbing shrink-0"
                   >
-                    {/* Left Hinged Spine (width: 12px) with Top/Bottom Hinge Pins & Printed Spine Edge */}
                     <div
                       data-jewel-spine-width="12"
                       className="cd-jewel-ridged-spine w-[12px] h-full border-r border-white/35 flex flex-col items-center justify-between py-1 shrink-0"
@@ -1673,9 +1726,7 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                       <span className="w-[6px] h-[2px] rounded-full bg-white/65" />
                     </div>
 
-                    {/* Clear Acrylic Front Cover + Corner Retention Tabs + Semi-Visible Silver Disc Edge */}
                     <div className="relative flex-1 h-full bg-[#0F172A] flex items-center justify-center overflow-hidden">
-                      {/* Semi-Visible Silver Compact Disc Edge Peeking Behind Booklet */}
                       <div
                         aria-hidden="true"
                         className="cd-optical-disc-rainbow pointer-events-none absolute -right-2 w-10 h-10 rounded-full opacity-75"
@@ -1691,7 +1742,6 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                       ) : (
                         <Disc3 className="relative z-10 w-5 h-5 text-[#00F0FF]" />
                       )}
-                      {/* Subtle Inner Corner Retention Tabs */}
                       <span
                         aria-hidden="true"
                         className="pointer-events-none absolute top-1 right-1.5 z-20 w-1.5 h-1.5 border-t border-r border-white/65"
@@ -1700,7 +1750,6 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                         aria-hidden="true"
                         className="pointer-events-none absolute bottom-1 right-1.5 z-20 w-1.5 h-1.5 border-b border-r border-white/65"
                       />
-                      {/* 125deg Clear Acrylic Glare Overlay */}
                       <div
                         aria-hidden="true"
                         className="cd-jewel-acrylic-glare pointer-events-none absolute inset-0 z-20"
@@ -1717,7 +1766,7 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                   isStandby={isStandby}
                   isPlaying={isPlaying && receiverPowered}
                   isDocumentHidden={isDocumentHidden}
-                  lowPowerMode={lowPowerMode}
+                  lowPowerMode={effectiveLowPower}
                   nightMode={nightMode}
                   playbackRate={1 + pitchPercent / 100}
                   prefersReducedMotion={prefersReducedMotion}
@@ -1729,7 +1778,6 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
               </div>
             </div>
 
-            {/* Short Stepped Silver/Charcoal Isolation Feet Along Level Bottom Baseline */}
             <div
               aria-hidden="true"
               className="w-full h-[8px] px-[10%] flex items-start justify-between shrink-0"
@@ -1739,18 +1787,12 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
             </div>
           </div>
 
-          {/* RIGHT BOOKSHELF SPEAKER (34% Width — Exact Mirror of Left Speaker) */}
+          {/* RIGHT BOOKSHELF SPEAKER (34% Width) */}
           <BookshelfKevlarSpeaker
             side="right"
-            coneScale={rgbSpeakerState.rightConeScale}
-            dustCapOffsetPx={rgbSpeakerState.rightDustCapOffsetPx}
-            ringRgbHex={rgbSpeakerState.rightRingHex}
-            portRgbHex={rgbSpeakerState.rightPortHex}
-            ringGlowOpacity={rgbSpeakerState.ringGlowOpacity}
-            portGlowOpacity={rgbSpeakerState.portGlowOpacity}
             grooveBassBoost={grooveBassBoost}
-            prefersReducedMotion={prefersReducedMotion}
             compact={compactLandscape}
+            registerRefs={registerSpeakerRefs}
           />
         </div>
       </section>

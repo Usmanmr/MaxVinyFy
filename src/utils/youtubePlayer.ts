@@ -78,6 +78,7 @@ export interface YTPlayerInstance {
   seekTo: (seconds: number, allowSeekAhead?: boolean) => void;
   getPlayerState?: () => number;
   getIframe?: () => HTMLIFrameElement;
+  setPlaybackQuality?: (suggestedQuality: string) => void;
   destroy: () => void;
 }
 

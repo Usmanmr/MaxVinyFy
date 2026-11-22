@@ -23,7 +23,7 @@ export const AndroidAppModal: React.FC<AndroidAppModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="android-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+      className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 p-4"
     >
       <div className="glass-panel w-full max-w-lg rounded-3xl border border-amber-500/35 p-6 text-[#f5efe6] shadow-2xl">
         <div className="flex items-center justify-between border-b border-white/10 pb-4">
