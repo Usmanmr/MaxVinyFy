@@ -740,21 +740,21 @@ const ConsoleClockDateBox = React.memo<{
       data-clock-date="true"
       style={{ height: `${heightPx}px` }}
       className={`relative ${
-        compact ? 'w-[74px]' : 'w-[80px] sm:w-[92px] lg:w-[106px] xl:w-[120px]'
-      } rounded-[4px] bg-[#080503] border border-[#5e3e22]/90 shadow-[inset_0_2px_6px_rgba(0,0,0,0.98),0_1px_0_rgba(255,214,165,0.16)] px-1.5 sm:px-2 py-1 flex flex-col items-center justify-center gap-0.5 shrink-0 overflow-hidden`}
+        compact ? 'w-[74px]' : 'w-[60px] sm:w-[92px] lg:w-[106px] xl:w-[120px]'
+      } rounded-[4px] bg-[#080503] border border-[#5e3e22]/90 shadow-[inset_0_2px_6px_rgba(0,0,0,0.98),0_1px_0_rgba(255,214,165,0.16)] px-1 sm:px-2 py-1 flex flex-col items-center justify-center text-center gap-0.5 shrink-0 overflow-hidden`}
     >
       <span
         id="console-live-time"
-        className={`font-mono ${
-          compact ? 'text-[10.5px]' : 'text-[12px] sm:text-[13px] xl:text-[14.5px]'
+        className={`w-full text-center font-mono ${
+          compact ? 'text-[10.5px]' : 'text-[10px] sm:text-[13px] xl:text-[14.5px]'
         } font-bold text-[#fbbf24] tabular-nums leading-none tracking-tight whitespace-nowrap vfd-phosphor-text`}
       >
         {timeText}
       </span>
       <span
         id="console-live-date"
-        className={`font-mono ${
-          compact ? 'text-[6.5px]' : 'text-[7.5px] sm:text-[8px] xl:text-[9px]'
+        className={`w-full text-center font-mono ${
+          compact ? 'text-[6.5px]' : 'text-[6.5px] sm:text-[8px] xl:text-[9px]'
         } font-semibold text-[#c9a985] tabular-nums leading-none tracking-tight whitespace-nowrap`}
       >
         {dateText}
@@ -2189,7 +2189,7 @@ export const TurntableDeck = React.memo<TurntableDeckProps>(
             {/* --- CONTROL BAR ROW (Anchored Flush at Bottom of #console-front-face) --- */}
             <div
               id="turntable-control-row"
-              className="w-full flex items-end justify-between gap-1 sm:gap-2 px-0.5"
+              className="w-full flex items-end justify-between gap-1 sm:gap-2 px-0 sm:px-0.5"
             >
               {/* LEFT END: Vertically Stacked Classic Analog Toggle Switches (Shuffle + Repeat)
                   Top & Bottom edges match Play/Pause button plate (Requirements 5 & 6) */}
@@ -2197,7 +2197,7 @@ export const TurntableDeck = React.memo<TurntableDeckProps>(
                 id="shuffle-repeat-stack"
                 style={{ height: `${endModuleHeightPx}px` }}
                 className={`flex flex-col justify-between gap-[2px] p-[3px] rounded-[4px] bg-[#0c0704]/95 border border-[#5e3e22]/90 shadow-[inset_0_2px_5px_rgba(0,0,0,0.95),0_1px_0_rgba(255,214,165,0.16)] shrink-0 ${
-                  isCompactLandscape ? 'w-[58px]' : 'w-[60px] lg:w-[86px] xl:w-[100px]'
+                  isCompactLandscape ? 'w-[58px]' : 'w-[59px] sm:w-[60px] lg:w-[86px] xl:w-[100px]'
                 }`}
               >
                 <ClassicAnalogToggleSwitch

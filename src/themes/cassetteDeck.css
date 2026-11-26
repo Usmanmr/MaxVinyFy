@@ -307,25 +307,38 @@
     inset 0 2px 4px rgba(0, 0, 0, 0.6);
 }
 
-/* Translucent Smoked-Brown Polycarbonate CHF90 Cassette Shell */
+/* Dynamic Dominant Album-Art Polycarbonate Cassette Shell */
 [data-theme="cassette-deck"] .cas-smoked-acrylic-shell {
-  background-color: rgba(68, 52, 38, 0.72);
+  background-color: var(--cassette-shell-hex, #2B5B9E);
   background-image:
-    linear-gradient(135deg, rgba(255, 240, 224, 0.22) 0%, rgba(255, 255, 255, 0) 36%, rgba(168, 128, 92, 0.16) 72%, rgba(255, 245, 232, 0.18) 100%),
-    linear-gradient(180deg, rgba(84, 64, 47, 0.82) 0%, rgba(56, 42, 30, 0.86) 55%, rgba(42, 31, 22, 0.9) 100%);
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.22) 0%,
+      rgba(255, 255, 255, 0.04) 36%,
+      rgba(0, 0, 0, 0.22) 72%,
+      rgba(255, 255, 255, 0.14) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(var(--cassette-shell-rgb, 43, 91, 158), 0.94) 0%,
+      rgba(var(--cassette-shell-rgb, 43, 91, 158), 0.98) 55%,
+      rgba(0, 0, 0, 0.28) 100%
+    );
   box-shadow:
-    inset 0 1px 1px rgba(255, 242, 225, 0.42),
-    inset 0 -2px 5px rgba(18, 12, 8, 0.8),
+    inset 0 1px 1px rgba(255, 255, 255, 0.35),
+    inset 0 -2px 5px rgba(0, 0, 0, 0.55),
     0 5px 12px rgba(0, 0, 0, 0.56);
+  transition: background-color 350ms ease, border-color 350ms ease;
 }
 
-/* Molded Cross-Hatched Waffle Grid Along Translucent Cassette Perimeter */
+/* Molded Cross-Hatched Waffle Grid Along Color-Matched Cassette Perimeter */
 [data-theme="cassette-deck"] .cas-chf-waffle-grid {
-  background-color: rgba(54, 40, 29, 0.52);
+  background-color: rgba(var(--cassette-shell-rgb, 43, 91, 158), 0.65);
   background-image:
-    linear-gradient(0deg, rgba(255, 236, 214, 0.16) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 236, 214, 0.16) 1px, transparent 1px);
+    linear-gradient(0deg, rgba(255, 255, 255, 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.14) 1px, transparent 1px);
   background-size: 4px 4px;
+  transition: background-color 350ms ease, border-color 350ms ease;
 }
 
 /* Clear Polystyrene Norelco Case */
@@ -365,12 +378,26 @@
 }
 
 [data-theme="cassette-deck"] .cas-embossed-bridge-grid {
-  background-color: rgba(64, 48, 35, 0.86);
+  background-color: var(--cassette-shell-hex, #2B5B9E);
   background-image:
-    linear-gradient(0deg, rgba(255, 236, 214, 0.18) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 236, 214, 0.18) 1px, transparent 1px),
-    linear-gradient(180deg, rgba(25, 18, 12, 0.5) 0%, rgba(120, 92, 68, 0.25) 100%);
+    linear-gradient(0deg, rgba(255, 255, 255, 0.18) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.18) 1px, transparent 1px),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.22) 0%,
+      rgba(var(--cassette-shell-rgb, 43, 91, 158), 0.88) 45%,
+      rgba(0, 0, 0, 0.38) 100%
+    );
   background-size: 4px 3px, 4px 3px, 100% 100%;
+  transition: background-color 350ms ease, border-color 350ms ease;
+}
+
+/* PART 2.1: Half-Height Cassette Playlist Boxes Across All Views (46px) */
+[data-theme="cassette-deck"] [data-cas-track-slot] {
+  height: 46px !important;
+  min-height: 46px !important;
+  max-height: 46px !important;
+  box-sizing: border-box !important;
 }
 
 /* WTB-732 Unified Brushed Satin Silver & Matte Charcoal Cassette Organizer Rack */
@@ -402,9 +429,9 @@
     repeating-linear-gradient(
       180deg,
       rgba(255, 255, 255, 0.03) 0px,
-      rgba(255, 255, 255, 0.03) 42px,
-      rgba(0, 0, 0, 0.72) 42px,
-      rgba(255, 255, 255, 0.09) 44px
+      rgba(255, 255, 255, 0.03) 44px,
+      rgba(0, 0, 0, 0.72) 44px,
+      rgba(255, 255, 255, 0.09) 46px
     ),
     linear-gradient(180deg, #141517 0%, #18191B 50%, #121315 100%);
   box-shadow:
@@ -570,10 +597,54 @@
   }
 }
 
-/* PART 2.3: Mobile Horizontal (Landscape) Screen Optimization:
-   Completely hide the 5-Band Graphic Equalizer in mobile landscape, size the TV compactly so the playlist cassette box gets guaranteed non-zero height, and enable smooth vertical scrolling through all cassette tapes */
+/* PART 4: Permanent Between-Spools Album Art Sticker (Immune to Global Show/Hide Album Art Toggle) */
+[data-theme="cassette-deck"] #cassette-between-spools-sticker,
+[data-theme="cassette-deck"][data-hide-box-art="true"] #cassette-between-spools-sticker,
+[data-theme="cassette-deck"][data-hide-box-art="false"] #cassette-between-spools-sticker {
+  opacity: 1 !important;
+  visibility: visible !important;
+  display: flex !important;
+}
+
+[data-theme="cassette-deck"] #cassette-between-spools-sticker-img,
+[data-theme="cassette-deck"][data-hide-box-art="true"] #cassette-between-spools-sticker-img {
+  opacity: 1 !important;
+  visibility: visible !important;
+  display: block !important;
+}
+
+/* PART 2: Mobile Horizontal (Landscape) View ONLY (@media (max-height: 580px) and (orientation: landscape)):
+   - 2.1 Move entire speaker groups (.cassette-speaker-group-left / .cassette-speaker-group-right) slightly inward
+     as a rigid unit (big speaker + small speakers + mounting screws move together with zero relative offset changes)
+     so each big speaker centers horizontally inside its left/right speaker panel
+   - 2.2 Raise transport buttons array slightly upward so it clears the Lyrics panel completely */
 @media (max-height: 580px) and (orientation: landscape) {
   [data-theme="cassette-deck"] #cas-graphic-eq {
+    display: none !important;
+  }
+
+  [data-theme="cassette-deck"] .cassette-speaker-group-left {
+    transform: translateX(19px);
+  }
+
+  [data-theme="cassette-deck"] .cassette-speaker-group-right {
+    transform: translateX(-19px);
+  }
+
+  [data-theme="cassette-deck"] #cas-upper-aux-speakers-left {
+    transform: translateX(8px);
+  }
+
+  [data-theme="cassette-deck"] #cas-upper-aux-speakers-right {
+    transform: translateX(-8px);
+  }
+
+  [data-theme="cassette-deck"] #cas-bottom-transport-well {
+    margin-top: 4px !important;
+    margin-bottom: 8px !important;
+  }
+
+  [data-theme="cassette-deck"] #cas-bottom-transport-well > div[aria-hidden="true"] {
     display: none !important;
   }
 
@@ -603,17 +674,35 @@
 
   [data-theme="cassette-deck"] #playlist-tracks-scroll [data-cas-track-slot] {
     flex-shrink: 0 !important;
-    min-height: 44px;
+    height: 46px !important;
+    min-height: 46px !important;
+    max-height: 46px !important;
   }
 }
 
-/* PART 2.2: Mobile Vertical (Portrait) View — Unlock Document & Container Scrolling
-   Stacks TV -> Boombox -> Cassette Playlist Box in natural document flow so the user can scroll down to see and tap all cassette tapes */
+/* PART 1: Hard-Locked Cassette Mode Mobile Vertical (Portrait) View ONLY (@media (max-width: 767px) and (orientation: portrait)):
+   - Isolated via .cassette-theme-root[data-layout-locked="mobile-portrait"] and dedicated --cassette-mv-* tokens
+   - Preserves exact pre-edit TV, boombox, small speakers, hidden big speakers, transport bar, and 5-row dual-scroll rack geometry */
 @media (max-width: 767px) and (orientation: portrait) {
+  .cassette-theme-root[data-layout-locked="mobile-portrait"],
+  [data-theme="cassette-deck"].app-viewport-shell {
+    --cassette-mv-shell-pad-x: 6px;
+    --cassette-mv-grid-gap: 8px;
+    --cassette-mv-tv-h: clamp(175px, 27dvh, 228px);
+    --cassette-mv-boombox-min-h: 396px;
+    --cassette-mv-boombox-h: 402px;
+    --cassette-mv-box-h: 46px;
+    --cassette-mv-rack-row-gap: 8px;
+    --cassette-mv-rack-pad-y: 10px;
+    --cassette-mv-rack-col-gap: 8px;
+  }
+
   html.theme-cassette-mobile-portrait,
   body.theme-cassette-mobile-portrait,
   .cassette-mobile-portrait-shell,
   .cassette-mobile-portrait-root,
+  .cassette-theme-root[data-layout-locked="mobile-portrait"],
+  .cassette-theme-root[data-layout-locked="mobile-portrait"] .main-deck-grid,
   [data-theme="cassette-deck"].app-viewport-shell,
   [data-theme="cassette-deck"] .main-deck-grid {
     height: auto !important;
@@ -624,40 +713,69 @@
     -webkit-overflow-scrolling: touch;
   }
 
+  .cassette-theme-root[data-layout-locked="mobile-portrait"],
   [data-theme="cassette-deck"].app-viewport-shell {
     width: 100%;
     padding-top: calc(env(safe-area-inset-top, 0px) + 4px);
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
-    padding-left: 6px;
-    padding-right: 6px;
+    padding-left: var(--cassette-mv-shell-pad-x, 6px);
+    padding-right: var(--cassette-mv-shell-pad-x, 6px);
   }
 
+  .cassette-theme-root[data-layout-locked="mobile-portrait"] .main-deck-grid,
   [data-theme="cassette-deck"] .main-deck-grid {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--cassette-mv-grid-gap, 8px);
   }
 
+  .cassette-theme-root[data-layout-locked="mobile-portrait"] #retro-tv,
   [data-theme="cassette-deck"] #retro-tv {
     flex-shrink: 0;
     width: 100%;
   }
 
+  .cassette-theme-root[data-layout-locked="mobile-portrait"] #retro-tv-chassis,
   [data-theme="cassette-deck"] #retro-tv-chassis {
     width: 100% !important;
     max-width: 100% !important;
-    height: clamp(175px, 27dvh, 228px) !important;
+    height: var(--cassette-mv-tv-h, clamp(175px, 27dvh, 228px)) !important;
     box-sizing: border-box;
     margin-inline: auto;
   }
 
+  /* Hide ONLY the big circular main woofer speakers; keep small circular auxiliary speakers visible */
+  .cassette-theme-root[data-layout-locked="mobile-portrait"] #cas-mobile-dual-speaker-row,
+  .cassette-theme-root[data-layout-locked="mobile-portrait"] #cas-speaker-left,
+  .cassette-theme-root[data-layout-locked="mobile-portrait"] #cas-speaker-right,
+  .cassette-theme-root[data-layout-locked="mobile-portrait"] [data-cas-speaker="left"],
+  .cassette-theme-root[data-layout-locked="mobile-portrait"] [data-cas-speaker="right"],
+  [data-theme="cassette-deck"] #cas-mobile-dual-speaker-row,
+  [data-theme="cassette-deck"] #cas-speaker-left,
+  [data-theme="cassette-deck"] #cas-speaker-right,
+  [data-theme="cassette-deck"] [data-cas-speaker="left"],
+  [data-theme="cassette-deck"] [data-cas-speaker="right"] {
+    display: none !important;
+  }
+
+  .cassette-theme-root[data-layout-locked="mobile-portrait"] #cas-mobile-band2-aux-left,
+  .cassette-theme-root[data-layout-locked="mobile-portrait"] #cas-mobile-band2-aux-right,
+  [data-theme="cassette-deck"] #cas-mobile-band2-aux-left,
+  [data-theme="cassette-deck"] #cas-mobile-band2-aux-right {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
+
+  .cassette-theme-root[data-layout-locked="mobile-portrait"] #turntable,
   [data-theme="cassette-deck"] #turntable {
     flex: 0 0 auto;
-    min-height: 470px;
-    height: 475px;
+    min-height: var(--cassette-mv-boombox-min-h, 396px);
+    height: var(--cassette-mv-boombox-h, 402px);
     overflow: visible;
   }
 
+  .cassette-theme-root[data-layout-locked="mobile-portrait"] #playlist-queue,
   [data-theme="cassette-deck"] #playlist-queue {
     display: flex !important;
     visibility: visible !important;
@@ -665,22 +783,58 @@
     flex: 0 0 auto !important;
     width: 100%;
     height: auto !important;
-    min-height: 360px !important;
+    min-height: 0 !important;
     max-height: none !important;
     overflow: visible !important;
     margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
   }
 
-  [data-theme="cassette-deck"] #playlist-tracks-scroll {
+  /* Fixed 5-Row Cassette Rack Height (282px) With Independent 2-Column Vertical Scrolling */
+  .cassette-theme-root[data-layout-locked="mobile-portrait"] #playlist-tracks-scroll.cassette-mobile-rack,
+  .cassette-theme-root[data-layout-locked="mobile-portrait"] .cassette-mobile-rack,
+  [data-theme="cassette-deck"] #playlist-tracks-scroll.cassette-mobile-rack,
+  [data-theme="cassette-deck"] .cassette-mobile-rack,
+  .cassette-mobile-rack {
+    --cassette-box-h: var(--cassette-mv-box-h, 46px);
+    --rack-row-gap: var(--cassette-mv-rack-row-gap, 8px);
+    --rack-pad-y: var(--cassette-mv-rack-pad-y, 10px);
+    height: calc((5 * var(--cassette-box-h)) + (4 * var(--rack-row-gap)) + (2 * var(--rack-pad-y))) !important;
+    min-height: calc((5 * var(--cassette-box-h)) + (4 * var(--rack-row-gap)) + (2 * var(--rack-pad-y))) !important;
+    max-height: calc((5 * var(--cassette-box-h)) + (4 * var(--rack-row-gap)) + (2 * var(--rack-pad-y))) !important;
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 10px !important;
-    height: auto !important;
-    max-height: none !important;
-    overflow-y: visible !important;
-    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px) !important;
+    column-gap: var(--cassette-mv-rack-col-gap, 8px) !important;
+    padding: 0 6px !important;
+    border: 0 !important;
+    outline: 1px solid #45484E;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
   }
 
+  .cassette-theme-root[data-layout-locked="mobile-portrait"] .cassette-rack-column,
+  [data-theme="cassette-deck"] .cassette-rack-column,
+  .cassette-rack-column {
+    height: 100% !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: var(--rack-row-gap) !important;
+    padding: var(--rack-pad-y) 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    scrollbar-width: none;
+    box-sizing: border-box !important;
+  }
+
+  .cassette-theme-root[data-layout-locked="mobile-portrait"] .cassette-rack-column::-webkit-scrollbar,
+  [data-theme="cassette-deck"] .cassette-rack-column::-webkit-scrollbar,
+  .cassette-rack-column::-webkit-scrollbar {
+    display: none;
+  }
+
+  .cassette-theme-root[data-layout-locked="mobile-portrait"] #cas-bottom-transport-well,
   [data-theme="cassette-deck"] #cas-bottom-transport-well {
     position: relative;
     width: 100%;
@@ -706,3 +860,5 @@
     display: none !important;
   }
 }
+
+

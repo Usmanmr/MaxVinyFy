@@ -25,6 +25,8 @@ export interface ThemeDefinition {
   description: string;
   scopeSelectorValue: string;
   layout?: 'split' | 'fullbleed';
+  version?: string;
+  locked?: boolean;
   swatch: ThemeSwatch;
   tokens: ThemeTokens;
 }
@@ -32,11 +34,14 @@ export interface ThemeDefinition {
 export const DEFAULT_THEME_ID = 'retro-turntable';
 export const ACTIVE_THEME_STORAGE_KEY = 'maxyoutify_active_theme_v1';
 
+/* LOCKED v1.0 — DO NOT MODIFY */
 export const RETRO_TURNTABLE_THEME: ThemeDefinition = {
   id: 'retro-turntable',
   name: 'Retro Turntable',
   description: 'Warm 1970s walnut cabinetry, brushed brass platter & vintage CRT console',
   scopeSelectorValue: 'retro-turntable',
+  version: '1.0',
+  locked: true,
   swatch: {
     primaryHex: '#b87333',
     secondaryHex: '#26160b',
@@ -84,11 +89,14 @@ export const REEL_TO_REEL_THEME: ThemeDefinition = {
   },
 };
 
+/* LOCKED v1.0 — DO NOT MODIFY */
 export const CASSETTE_DECK_THEME: ThemeDefinition = {
   id: 'cassette-deck',
   name: 'Cassette Deck',
   description: 'Early-1980s brushed silver portable boombox, bottom-hinged deck & cassette rack',
   scopeSelectorValue: 'cassette-deck',
+  version: '1.0',
+  locked: true,
   swatch: {
     primaryHex: '#C6C8CB',
     secondaryHex: '#9DA0A4',

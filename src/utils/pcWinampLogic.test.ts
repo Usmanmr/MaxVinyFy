@@ -8,6 +8,7 @@ import {
   normalized01ToDb,
   formatWinampLcdTime,
   formatWinampTrackDuration,
+  formatWinampArtist,
   formatWin98SystemClock,
   buildWinampMarqueeText,
   computeWinampEqSplinePath,
@@ -64,6 +65,15 @@ describe('pcWinampLogic', () => {
     assert.equal(formatWinampTrackDuration(225), '3:45');
   });
 
+  it('enforces strict 10-character maximum on Winamp Artist column display', () => {
+    assert.equal(formatWinampArtist('Nirvana'), 'Nirvana');
+    assert.equal(formatWinampArtist('Daft Punk!'), 'Daft Punk!');
+    assert.equal(formatWinampArtist('Daft Punk!').length, 10);
+    const truncated = formatWinampArtist('The Smashing Pumpkins');
+    assert.equal(truncated, 'The Smash…');
+    assert.equal(truncated.length, 10);
+  });
+
   it('formats Windows 98 tray clock cleanly', () => {
     const sample = new Date(1998, 7, 24, 16, 20, 0);
     assert.equal(formatWin98SystemClock(sample), '4:20 PM');
@@ -78,16 +88,24 @@ describe('pcWinampLogic', () => {
     assert.ok(spline.areaPoints.includes('111,'));
   });
 
-  it('scatters up to 7 floppy disks with varied shell colors and active disk centered', () => {
+  it('scatters up to 10 floppy disks on desktop and returns nostalgic 1998 default floppies when playlist is empty', () => {
     const tracks = Array.from({ length: 14 }, (_, i) => makeTrack(i + 1));
-    const floppies = computeScatteredFloppyDeskItems(tracks, 'tr-9', 7);
-    assert.equal(floppies.length, 7);
+    const floppies = computeScatteredFloppyDeskItems(tracks, 'tr-9', 10);
+    assert.equal(floppies.length, 10);
     assert.equal(
       floppies.some((f) => f.track.id === 'tr-9' && f.isActive),
       true
     );
     const uniqueShells = new Set(floppies.map((f) => f.shellHex));
-    assert.ok(uniqueShells.size >= 4);
+    assert.ok(uniqueShells.size >= 5);
+
+    const emptyDesktopFloppies = computeScatteredFloppyDeskItems([], 'standby-empty', 10);
+    assert.equal(emptyDesktopFloppies.length, 10);
+    assert.equal(emptyDesktopFloppies.every((f) => f.isDefaultFloppy === true), true);
+    assert.equal(emptyDesktopFloppies[0].track.title, 'Win98 Boot Disk');
+
+    const emptyMobileLandscapeFloppies = computeScatteredFloppyDeskItems([], 'standby-empty', 6);
+    assert.equal(emptyMobileLandscapeFloppies.length, 6);
   });
 
   it('defines ordered Windows 98 boot stage timings, splits desk flanks, and formats WMP 6.4 status', () => {

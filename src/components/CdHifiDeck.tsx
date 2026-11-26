@@ -163,54 +163,72 @@ const BookshelfKevlarSpeaker = React.memo<{
         >
           {/* Top Hex Corner Screws & Stamped Acoustic Vent Slots */}
           <div className="relative z-20 w-full flex items-center justify-between px-0.5 pb-0.5 shrink-0">
-            <span className="w-2 h-2 rounded-full bg-[#475569] border border-[#1E293B] shadow-inner" />
+            <span className="w-2 h-2 rounded-full bg-[#2A2E35] border border-[#14171C] shadow-inner" />
             <div className="flex items-center gap-1">
-              <span className="w-2.5 h-[2px] rounded-full bg-[#334155]" />
-              <span className="font-mono text-[5px] font-bold tracking-[0.16em] text-[#1E293B] uppercase">
+              <span className="w-2.5 h-[2px] rounded-full bg-[#1C1F24]" />
+              <span className="font-mono text-[5px] font-bold tracking-[0.16em] text-[#E2E6EB] uppercase drop-shadow-[0_1px_1px_rgba(0,0,0,0.85)]">
                 SS-RG440 · +6dB
               </span>
-              <span className="w-2.5 h-[2px] rounded-full bg-[#334155]" />
+              <span className="w-2.5 h-[2px] rounded-full bg-[#1C1F24]" />
             </div>
-            <span className="w-2 h-2 rounded-full bg-[#475569] border border-[#1E293B] shadow-inner" />
+            <span className="w-2 h-2 rounded-full bg-[#2A2E35] border border-[#14171C] shadow-inner" />
           </div>
 
+          {/* Sculpted Lighter Satin-Silver Side Shoulder Bevels */}
           <div
             aria-hidden="true"
-            className="cd-speaker-side-pilaster pointer-events-none absolute inset-y-2 left-0 w-[5px] sm:w-[6px] rounded-r-[3px] z-10"
+            className="cd-speaker-side-pilaster pointer-events-none absolute inset-y-1.5 left-0 w-[6px] sm:w-[8px] rounded-r-[3px] z-10"
           />
           <div
             aria-hidden="true"
-            className="cd-speaker-side-pilaster pointer-events-none absolute inset-y-2 right-0 w-[5px] sm:w-[6px] rounded-l-[3px] z-10"
+            className="cd-speaker-side-pilaster pointer-events-none absolute inset-y-1.5 right-0 w-[6px] sm:w-[8px] rounded-l-[3px] z-10"
           />
 
-          {/* Top Rectangular Horn-Loaded Tweeter Housing */}
+          {/* 3.3 Upper Dual-Driver Silver Fascia Blade Set Against Deep Matte-Black (#0B0C0F) Sculpted Acoustic Side Cutouts */}
           <div
             data-horn-waveguide-pct={CD_HIFI_SYSTEM_PROPORTIONS.hornWaveguideHeightPct}
-            style={{ height: `${CD_HIFI_SYSTEM_PROPORTIONS.hornWaveguideHeightPct}%` }}
-            className={`cd-horn-waveguide relative z-20 w-[90%] ${
-              compact ? 'min-h-[16px] px-1' : 'min-h-[22px] sm:min-h-[28px] px-2'
-            } rounded-[4px] flex items-center justify-between overflow-hidden shrink-0`}
+            style={{ height: `${Math.max(24, CD_HIFI_SYSTEM_PROPORTIONS.hornWaveguideHeightPct + 4)}%` }}
+            className={`cd-horn-waveguide relative z-20 w-[92%] ${
+              compact ? 'min-h-[24px] px-1' : 'min-h-[36px] sm:min-h-[48px] px-1.5'
+            } rounded-[5px] flex items-stretch justify-between overflow-hidden shrink-0`}
           >
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-[2px] rounded-[3px] border border-white/35 shadow-[inset_0_2px_6px_rgba(0,0,0,0.9)]"
-            />
-            <span className="relative z-10 font-mono text-[4.5px] sm:text-[5px] font-bold tracking-widest text-[#94A3B8] uppercase">
-              HORN TWEETER
-            </span>
-            <div className="relative z-10 w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-gradient-to-b from-[#090C12] to-[#161B24] border border-[#94A3B8] shadow-[inset_0_2px_6px_rgba(0,0,0,0.95)] flex items-center justify-center">
-              <div
-                ref={tweeterGlowRef}
-                style={{ boxShadow: `0 0 10px ${initialHex}88` }}
-                className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[conic-gradient(from_45deg,#F8FAFC,#64748B,#E2E8F0,#1E293B,#F8FAFC)] border border-white/80"
-              />
+            {/* Left Deep Matte-Black (#0B0C0F) Sculpted Acoustic Cutout Cavity */}
+            <div className="flex-1 h-full bg-[#0B0C0F] flex flex-col items-center justify-center gap-1 px-1 shadow-[inset_0_3px_8px_rgba(0,0,0,0.98)]">
+              <span className="w-full h-[2px] rounded-full bg-[#1C1F24]" />
+              <span className="w-[80%] h-[2px] rounded-full bg-[#1C1F24]" />
+              <span className="w-full h-[2px] rounded-full bg-[#1C1F24]" />
             </div>
-            <span className="relative z-10 font-mono text-[4.5px] sm:text-[5px] font-bold tracking-widest text-[#00F0FF] uppercase">
-              20kHz
-            </span>
+
+            {/* Center Tapered Brushed-Silver Vertical Fascia Blade Housing Stacked Dual Drivers (Small Top Dome Tweeter + Larger Mid-Tweeter) */}
+            <div
+              data-testid={`cd-upper-dual-driver-blade-${side}`}
+              className="cd-satin-silver-fascia-blade relative z-10 w-[46%] sm:w-[44%] h-full rounded-[3px] py-0.5 flex flex-col items-center justify-around shrink-0"
+            >
+              {/* Small Top Dome Tweeter */}
+              <div className="w-3 h-3 sm:w-4 sm:h-4 rounded-full bg-[#0B0C0F] border border-[#7C828A] shadow-[inset_0_1px_4px_rgba(0,0,0,0.95)] flex items-center justify-center">
+                <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-gradient-to-br from-[#E2E6EB] via-[#9399A2] to-[#2A2E35]" />
+              </div>
+              {/* Larger Lower Mid-Tweeter */}
+              <div className="w-4 h-4 sm:w-6 sm:h-6 rounded-full bg-[#0B0C0F] border border-[#636870] shadow-[inset_0_2px_5px_rgba(0,0,0,0.95)] flex items-center justify-center">
+                <div
+                  ref={tweeterGlowRef}
+                  style={{ boxShadow: `0 0 8px ${initialHex}66` }}
+                  className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 rounded-full bg-[conic-gradient(from_45deg,#E2E6EB,#7C828A,#C2C7CE,#1C1F24,#E2E6EB)] border border-white/75 flex items-center justify-center"
+                >
+                  <span className="w-1 h-1 rounded-full bg-[#1C1F24]" />
+                </div>
+              </div>
+            </div>
+
+            {/* Right Deep Matte-Black (#0B0C0F) Sculpted Acoustic Cutout Cavity */}
+            <div className="flex-1 h-full bg-[#0B0C0F] flex flex-col items-center justify-center gap-1 px-1 shadow-[inset_0_3px_8px_rgba(0,0,0,0.98)]">
+              <span className="w-full h-[2px] rounded-full bg-[#1C1F24]" />
+              <span className="w-[80%] h-[2px] rounded-full bg-[#1C1F24]" />
+              <span className="w-full h-[2px] rounded-full bg-[#1C1F24]" />
+            </div>
           </div>
 
-          {/* Main Woofer & Dual Lower Bass-Reflex Ports */}
+          {/* 3.3 Lower Main Woofer Assembly (Satin-Silver Outer Ring + Dark Gunmetal Perforated Mesh Grille + Bright Silver Concentric Inner Ring + Dark Charcoal Dust Cap) */}
           <div className="relative z-20 flex-1 min-h-0 w-full flex flex-col items-center justify-center my-0.5">
             <div
               data-woofer-diameter-pct={CD_HIFI_SYSTEM_PROPORTIONS.wooferDiameterPct}
@@ -218,56 +236,56 @@ const BookshelfKevlarSpeaker = React.memo<{
                 width: `${CD_HIFI_SYSTEM_PROPORTIONS.wooferDiameterPct}%`,
                 maxWidth: compact ? '86px' : '172px',
               }}
-              className="cd-woofer-chrome-bezel cd-concentric-lathed-ring relative aspect-square rounded-full p-[4px] sm:p-[7px] flex items-center justify-center z-20"
+              className="cd-woofer-chrome-bezel cd-concentric-lathed-ring relative aspect-square rounded-full p-[5px] sm:p-[8px] flex items-center justify-center z-20"
             >
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-[2px] rounded-full border border-white/65"
+                className="pointer-events-none absolute inset-[2px] rounded-full border border-white/75"
               />
               <div
                 ref={ringGlowRef}
                 aria-hidden="true"
                 data-testid={`cd-rgb-woofer-ring-${side}`}
                 style={{
-                  opacity: 0.28,
+                  opacity: 0.22,
                   borderColor: initialHex,
-                  boxShadow: `0 0 14px ${initialHex}, inset 0 0 12px ${initialHex}`,
+                  boxShadow: `0 0 12px ${initialHex}, inset 0 0 10px ${initialHex}`,
                 }}
-                className="pointer-events-none absolute inset-[4px] sm:inset-[6px] rounded-full border-[2.5px] z-30"
+                className="pointer-events-none absolute inset-[4px] sm:inset-[6px] rounded-full border-[2px] z-30"
               />
 
-              <div className="relative w-full h-full rounded-full bg-gradient-to-b from-[#0A0D12] via-[#171C24] to-[#090B0F] p-[5px] sm:p-[7px] border-[2.5px] border-[#1F242D] shadow-[inset_0_4px_10px_rgba(0,0,0,0.95)] flex items-center justify-center overflow-hidden">
+              <div className="relative w-full h-full rounded-full bg-gradient-to-b from-[#14171C] via-[#1C1F24] to-[#0B0C0F] p-[4px] sm:p-[6px] border-[2px] border-[#111317] shadow-[inset_0_4px_10px_rgba(0,0,0,0.96)] flex items-center justify-center overflow-hidden">
                 <div
                   ref={coneRef}
                   data-testid={`kevlar-woofer-cone-${side}`}
                   style={{
                     transform: 'scale(1)',
                     willChange: 'transform',
-                    boxShadow: `inset 0 0 24px ${initialHex}55, inset 0 6px 16px rgba(0,0,0,0.82)`,
+                    boxShadow: 'inset 0 6px 16px rgba(0,0,0,0.88)',
                   }}
-                  className="cd-kevlar-cone relative w-full h-full rounded-full border border-[#60A5FA]/50 flex items-center justify-center"
+                  className="cd-kevlar-cone relative w-full h-full rounded-full border border-[#3B3E44] flex items-center justify-center"
                 >
+                  {/* Crisp Bright Silver / Light-Grey Concentric Inner Ring Circling Dark Charcoal Dust Cap */}
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-[15%] rounded-full border border-white/20"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-[30%] rounded-full border border-black/40"
+                    data-testid={`cd-woofer-inner-silver-ring-${side}`}
+                    className="cd-woofer-inner-silver-ring pointer-events-none absolute inset-[21%] rounded-full"
                   />
 
+                  {/* Dark Charcoal Center Dust Cap (#1C1F24 -> #0E1014) */}
                   <div
                     ref={dustCapRef}
                     style={{
                       transform: 'translate3d(0, 0px, 0)',
                       willChange: 'transform',
+                      background: 'radial-gradient(circle at 38% 35%, #2A2E35 0%, #1C1F24 55%, #0E1014 100%)',
                       boxShadow: grooveBassBoost
-                        ? `0 0 14px ${initialHex}, 0 4px 10px rgba(0,0,0,0.9)`
-                        : '0 4px 10px rgba(0,0,0,0.9)',
+                        ? `0 0 12px ${initialHex}, 0 4px 10px rgba(0,0,0,0.95)`
+                        : '0 4px 10px rgba(0,0,0,0.95)',
                     }}
-                    className="w-[38%] h-[38%] rounded-full bg-gradient-to-br from-[#64748B] via-[#1E293B] to-[#090D16] border border-white/50 flex items-center justify-center"
+                    className="relative z-10 w-[38%] h-[38%] rounded-full border border-[#7C828A]/60 flex items-center justify-center"
                   >
-                    <div className="w-[45%] h-[45%] rounded-full bg-gradient-to-tr from-transparent via-white/25 to-white/50 opacity-65" />
+                    <div className="w-[42%] h-[42%] rounded-full bg-gradient-to-tr from-transparent via-white/15 to-white/35 opacity-60" />
                   </div>
                 </div>
               </div>
@@ -281,16 +299,16 @@ const BookshelfKevlarSpeaker = React.memo<{
                   data-port-diameter-pct={CD_HIFI_SYSTEM_PROPORTIONS.bassReflexPortDiameterPct}
                   style={{
                     width: `${CD_HIFI_SYSTEM_PROPORTIONS.bassReflexPortDiameterPct + 5}%`,
-                    maxWidth: compact ? '30px' : '42px',
+                    maxWidth: compact ? '28px' : '38px',
                   }}
-                  className="cd-concentric-lathed-ring relative aspect-square rounded-full p-[2.5px] sm:p-[3px] border border-[#334155] shadow-[0_3px_8px_rgba(0,0,0,0.78)] flex items-center justify-center"
+                  className="cd-concentric-lathed-ring relative aspect-square rounded-full p-[2px] sm:p-[2.5px] border border-[#2A2E35] shadow-[0_3px_8px_rgba(0,0,0,0.85)] flex items-center justify-center"
                 >
-                  <div className="relative w-full h-full rounded-full bg-[#05070B] shadow-[inset_0_4px_8px_rgba(0,0,0,0.98)] flex items-center justify-center overflow-hidden">
+                  <div className="relative w-full h-full rounded-full bg-[#0B0C0F] shadow-[inset_0_4px_8px_rgba(0,0,0,0.98)] flex items-center justify-center overflow-hidden">
                     <span
                       ref={portIdx === 0 ? portLeftGlowRef : portRightGlowRef}
                       aria-hidden="true"
                       style={{
-                        opacity: 0.22,
+                        opacity: 0.2,
                         background: `radial-gradient(circle, ${initialPortHex} 0%, transparent 72%)`,
                       }}
                       className="w-[84%] h-[84%] rounded-full"
@@ -301,37 +319,34 @@ const BookshelfKevlarSpeaker = React.memo<{
             </div>
           </div>
 
-          {/* Lower Silver Bridge & Embossed SONY Badge */}
+          {/* 3.3 Lower Speaker Chin Badge: Crisp White SONY Wordmark Centered on Dark Gunmetal Lower Chin */}
           <div className="relative z-20 w-full pt-0.5 flex items-center justify-between px-1 shrink-0">
             <span
               aria-hidden="true"
-              className="w-2.5 h-2.5 rounded-full bg-[#475569] border border-[#1E293B] shadow-[inset_0_1px_2px_rgba(0,0,0,0.9)] flex items-center justify-center"
-            >
-              <span className="w-1 h-1 rounded-full bg-[#0F172A]" />
-            </span>
+              className="w-2 h-2 rounded-full bg-[#2A2E35] border border-[#14171C] shadow-[inset_0_1px_2px_rgba(0,0,0,0.9)]"
+            />
 
-            <div className="px-2 py-0.5 rounded-[2px] bg-gradient-to-b from-[#E2E8F0] to-[#94A3B8] border border-[#64748B] shadow-xs">
-              <span className="font-display text-[6.5px] sm:text-[7.5px] font-black tracking-[0.22em] text-[#0F172A]">
-                SONY
-              </span>
-            </div>
+            <span
+              data-testid={`cd-speaker-chin-sony-${side}`}
+              className="font-serif text-[7px] sm:text-[8.5px] font-black tracking-[0.25em] text-white uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]"
+            >
+              SONY
+            </span>
 
             <span
               aria-hidden="true"
-              className="w-2.5 h-2.5 rounded-full bg-[#475569] border border-[#1E293B] shadow-[inset_0_1px_2px_rgba(0,0,0,0.9)] flex items-center justify-center"
-            >
-              <span className="w-1 h-1 rounded-full bg-[#0F172A]" />
-            </span>
+              className="w-2 h-2 rounded-full bg-[#2A2E35] border border-[#14171C] shadow-[inset_0_1px_2px_rgba(0,0,0,0.9)]"
+            />
           </div>
         </div>
       </div>
 
       <div
         aria-hidden="true"
-        className="w-full h-[8px] px-[10%] flex items-start justify-between shrink-0"
+        className="w-full h-[7px] px-[10%] flex items-start justify-between shrink-0"
       >
-        <span className="w-[24%] h-full rounded-b-[3px] bg-gradient-to-b from-[#94A3B8] via-[#334155] to-[#0F172A] border-x border-b border-[#1E293B] shadow-md" />
-        <span className="w-[24%] h-full rounded-b-[3px] bg-gradient-to-b from-[#94A3B8] via-[#334155] to-[#0F172A] border-x border-b border-[#1E293B] shadow-md" />
+        <span className="w-[24%] h-full rounded-b-[3px] bg-gradient-to-b from-[#636870] via-[#3B3E44] to-[#1C1F24] border-x border-b border-[#14171C] shadow-md" />
+        <span className="w-[24%] h-full rounded-b-[3px] bg-gradient-to-b from-[#636870] via-[#3B3E44] to-[#1C1F24] border-x border-b border-[#14171C] shadow-md" />
       </div>
     </div>
   );
@@ -450,11 +465,11 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
             const segNum = s + 1;
             const y = 24 - (s + 1) * (segH + gapY) + gapY;
             if (powered && segNum === peak) {
-              vfdCtx.fillStyle = '#FF3B30';
+              vfdCtx.fillStyle = '#5CE1E6';
             } else if (powered && segNum <= lit) {
-              vfdCtx.fillStyle = segNum >= 7 ? '#FF9F0A' : '#00F0FF';
+              vfdCtx.fillStyle = segNum >= 7 ? '#5CE1E6' : '#38BDF8';
             } else {
-              vfdCtx.fillStyle = '#0F172A';
+              vfdCtx.fillStyle = '#0D131A';
             }
             vfdCtx.fillRect(x, y, colW, segH);
           }
@@ -479,11 +494,11 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
             const segNum = s + 1;
             const y = 28 - (s + 1) * (segH + gapY) + gapY;
             if (powered && segNum === peak) {
-              eqCtx.fillStyle = '#FF3B30';
+              eqCtx.fillStyle = '#5CE1E6';
             } else if (powered && segNum <= lit) {
-              eqCtx.fillStyle = segNum >= 8 ? '#FF9F0A' : '#00F0FF';
+              eqCtx.fillStyle = segNum >= 8 ? '#5CE1E6' : '#38BDF8';
             } else {
-              eqCtx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+              eqCtx.fillStyle = 'rgba(13, 19, 26, 0.85)';
             }
             eqCtx.fillRect(x, y, colW, segH);
           }
@@ -1186,17 +1201,17 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                     }}
                     className="cd-master-volume-well cd-concentric-lathed-ring relative mx-auto w-[84px] h-[84px] sm:w-[104px] sm:h-[104px] rounded-full p-[4px] flex items-center justify-center select-none"
                   >
-                    <div className="relative w-full h-full rounded-full bg-[#06080C] border border-[#475569] shadow-[inset_0_5px_14px_rgba(0,0,0,0.96)] flex items-center justify-center">
+                    <div className="relative w-full h-full rounded-full bg-[#181A1F] border border-[#2A2E35] shadow-[inset_0_5px_14px_rgba(0,0,0,0.96)] flex items-center justify-center">
                       <div
                         ref={volumeArcRef}
                         aria-hidden="true"
                         style={{
                           background: `conic-gradient(from -135deg, ${
-                            volumePct > 85 ? '#FF3B30' : '#00F0FF'
-                          } 0deg, #00F0FF ${Math.max(
+                            volumePct > 85 ? '#4ADE80' : '#5CE1E6'
+                          } 0deg, #38BDF8 ${Math.max(
                             4,
                             Math.round((volumePct / 100) * 270)
-                          )}deg, rgba(148,163,184,0.14) ${Math.max(
+                          )}deg, rgba(226,230,235,0.16) ${Math.max(
                             4,
                             Math.round((volumePct / 100) * 270)
                           )}deg 270deg, transparent 270deg 360deg)`,
@@ -1208,39 +1223,39 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                       />
                       <div
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-[4px] rounded-full border border-dashed border-white/45"
+                        className="pointer-events-none absolute inset-[4px] rounded-full border border-dashed border-white/60"
                       />
                       <div
                         ref={volumeRingRef}
                         aria-hidden="true"
                         style={{
-                          borderColor: '#00F0FFAA',
-                          boxShadow: '0 0 10px #00F0FF44, inset 0 0 6px #00F0FF22',
+                          borderColor: '#C2C7CEAA',
+                          boxShadow: '0 0 8px rgba(92,225,230,0.25), inset 0 0 6px rgba(255,255,255,0.18)',
                         }}
                         className="pointer-events-none absolute inset-[7px] rounded-full border-[1.5px]"
                       />
                       <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute bottom-1.5 left-2 font-mono text-[4px] font-bold text-[#94A3B8]"
+                        className="pointer-events-none absolute bottom-1.5 left-2 font-mono text-[4px] font-bold text-[#C2C7CE]"
                       >
                         -∞dB
                       </span>
                       <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute top-1 left-1/2 -translate-x-1/2 font-mono text-[4px] font-bold text-[#00F0FF]"
+                        className="pointer-events-none absolute top-1 left-1/2 -translate-x-1/2 font-mono text-[4px] font-bold text-[#E2E6EB]"
                       >
                         0dB
                       </span>
                       <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute bottom-1.5 right-1.5 font-mono text-[4px] font-bold text-[#FF3B30]"
+                        className="pointer-events-none absolute bottom-1.5 right-1.5 font-mono text-[4px] font-bold text-[#5CE1E6]"
                       >
                         +6dB
                       </span>
                       <span
                         id="cd-vfd-volume-readout"
                         data-testid="cd-vfd-volume-readout"
-                        className="pointer-events-none absolute bottom-[3px] left-1/2 -translate-x-1/2 px-1 rounded-[2px] bg-[#04060A]/90 border border-[#00F0FF]/40 font-mono text-[6px] sm:text-[6.5px] font-bold tracking-[0.08em] text-[#00F0FF] tabular-nums leading-tight z-20"
+                        className="pointer-events-none absolute bottom-[3px] left-1/2 -translate-x-1/2 px-1 rounded-[2px] bg-[#090B0E]/92 border border-[#5CE1E6]/45 font-mono text-[6px] sm:text-[6.5px] font-bold tracking-[0.08em] text-[#5CE1E6] tabular-nums leading-tight z-20"
                       >
                         VOL {String(volumePct).padStart(2, '0')}
                       </span>
@@ -1315,18 +1330,18 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                           aria-hidden="true"
                           className="pointer-events-none absolute inset-[16%] rounded-full border border-black/30"
                         />
-                        <span className="relative z-10 w-1.5 h-2 rounded-full bg-[#FF3B30] shadow-[0_0_6px_#FF3B30]" />
+                        <span className="relative z-10 w-1.5 h-2 rounded-full bg-[#22C55E] shadow-[0_0_6px_#22C55E]" />
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* SINGLE UNIFIED CENTERED FLUSH HORIZONTAL TOUCH BAR */}
+                {/* SINGLE UNIFIED CENTERED FLUSH HORIZONTAL TOUCH BAR WITH EMERALD-GREEN ILLUMINATED BUTTON ACCENTS */}
                 <div
                   id="cd-center-touch-bar"
                   role="toolbar"
                   aria-label="CD Receiver Transport and Utility Touch Bar"
-                  className="cd-touch-bar-strip w-full h-[24px] sm:h-[26px] rounded-[4px] grid grid-cols-7 divide-x divide-[#334155]/90 overflow-hidden shrink-0 z-20"
+                  className="cd-touch-bar-strip w-full h-[24px] sm:h-[26px] rounded-[4px] grid grid-cols-7 divide-x divide-[#7C828A]/80 overflow-hidden shrink-0 z-20"
                 >
                   <button
                     id="cd-btn-prev"
@@ -1337,10 +1352,11 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                     }}
                     aria-label="Previous CD Track"
                     title="PREV"
-                    className="cd-touch-bar-btn flex flex-col items-center justify-center gap-[1px] text-[#E2E8F0] cursor-pointer active:translate-y-[0.5px]"
+                    className="cd-touch-bar-btn flex flex-col items-center justify-center gap-[1px] text-[#0F172A] cursor-pointer active:translate-y-[0.5px]"
                   >
+                    <span className="w-2 h-[2px] rounded-full bg-[#22C55E] shadow-[0_0_5px_#22C55E]" />
                     <SkipBack className="w-2.5 h-2.5" />
-                    <span className="font-mono text-[4.5px] font-bold leading-none tracking-tight">PREV</span>
+                    <span className="font-mono text-[4.5px] font-extrabold leading-none tracking-tight">PREV</span>
                   </button>
 
                   <button
@@ -1353,14 +1369,16 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                     }}
                     aria-label={isPlaying ? 'Pause CD Playback' : 'Play CD Playback'}
                     title={isPlaying ? 'PAUSE' : 'PLAY'}
-                    className="cd-touch-bar-btn relative flex flex-col items-center justify-center gap-[1px] text-[#00F0FF] cursor-pointer active:translate-y-[0.5px]"
+                    className="cd-touch-bar-btn relative flex flex-col items-center justify-center gap-[1px] text-[#0F172A] cursor-pointer active:translate-y-[0.5px]"
                   >
                     <span
-                      className={`w-1.5 h-[2px] rounded-full ${
-                        isPlaying ? 'bg-[#00F0FF] shadow-[0_0_5px_#00F0FF]' : 'bg-[#334155]'
+                      className={`w-2.5 h-[2px] rounded-full ${
+                        isPlaying
+                          ? 'bg-[#22C55E] shadow-[0_0_6px_#22C55E]'
+                          : 'bg-[#4ADE80] shadow-[0_0_4px_#22C55E]'
                       }`}
                     />
-                    {isPlaying ? <Pause className="w-2.5 h-2.5" /> : <Play className="w-2.5 h-2.5" />}
+                    {isPlaying ? <Pause className="w-2.5 h-2.5 text-[#14532D]" /> : <Play className="w-2.5 h-2.5 text-[#14532D]" />}
                   </button>
 
                   <button
@@ -1372,10 +1390,11 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                     }}
                     aria-label="Stop CD Playback"
                     title="STOP"
-                    className="cd-touch-bar-btn flex flex-col items-center justify-center gap-[1px] text-[#CBD5E1] cursor-pointer active:translate-y-[0.5px]"
+                    className="cd-touch-bar-btn flex flex-col items-center justify-center gap-[1px] text-[#0F172A] cursor-pointer active:translate-y-[0.5px]"
                   >
+                    <span className="w-2 h-[2px] rounded-full bg-[#22C55E]/80 shadow-[0_0_4px_#22C55E]" />
                     <Square className="w-2 h-2 fill-current" />
-                    <span className="font-mono text-[4.5px] font-bold leading-none tracking-tight">STOP</span>
+                    <span className="font-mono text-[4.5px] font-extrabold leading-none tracking-tight">STOP</span>
                   </button>
 
                   <button
@@ -1387,10 +1406,11 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                     }}
                     aria-label="Next CD Track"
                     title="NEXT"
-                    className="cd-touch-bar-btn flex flex-col items-center justify-center gap-[1px] text-[#E2E8F0] cursor-pointer active:translate-y-[0.5px]"
+                    className="cd-touch-bar-btn flex flex-col items-center justify-center gap-[1px] text-[#0F172A] cursor-pointer active:translate-y-[0.5px]"
                   >
+                    <span className="w-2 h-[2px] rounded-full bg-[#22C55E] shadow-[0_0_5px_#22C55E]" />
                     <SkipForward className="w-2.5 h-2.5" />
-                    <span className="font-mono text-[4.5px] font-bold leading-none tracking-tight">NEXT</span>
+                    <span className="font-mono text-[4.5px] font-extrabold leading-none tracking-tight">NEXT</span>
                   </button>
 
                   <button
@@ -1400,11 +1420,13 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                     onClick={handleToggleTrayEject}
                     aria-label="Eject or Close CD Tray"
                     title="EJECT"
-                    className="cd-touch-bar-btn flex flex-col items-center justify-center gap-[1px] text-[#F8FAFC] cursor-pointer active:translate-y-[0.5px]"
+                    className="cd-touch-bar-btn flex flex-col items-center justify-center gap-[1px] text-[#0F172A] cursor-pointer active:translate-y-[0.5px]"
                   >
                     <span
-                      className={`w-1.5 h-[2px] rounded-full ${
-                        isTrayManuallyOpen ? 'bg-[#FF9F0A] shadow-[0_0_5px_#FF9F0A]' : 'bg-[#334155]'
+                      className={`w-2 h-[2px] rounded-full ${
+                        isTrayManuallyOpen
+                          ? 'bg-[#4ADE80] shadow-[0_0_6px_#22C55E]'
+                          : 'bg-[#22C55E]/85 shadow-[0_0_4px_#22C55E]'
                       }`}
                     />
                     <svg viewBox="0 0 12 12" className="w-2.5 h-2.5 fill-current" aria-hidden="true">
@@ -1419,15 +1441,15 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                     onClick={handleCycleRgbPreset}
                     title={`RGB Mode: ${rgbPreset}`}
                     aria-label={`Cycle RGB Speaker Illumination (${rgbPreset})`}
-                    className="cd-touch-bar-btn flex flex-col items-center justify-center gap-[1px] text-[#F8FAFC] cursor-pointer active:translate-y-[0.5px]"
+                    className="cd-touch-bar-btn flex flex-col items-center justify-center gap-[1px] text-[#0F172A] cursor-pointer active:translate-y-[0.5px]"
                   >
                     <span
                       ref={rgbButtonDotRef}
-                      style={{ backgroundColor: '#00F0FF' }}
-                      className="w-1.5 h-[2px] rounded-full"
+                      style={{ backgroundColor: '#22C55E' }}
+                      className="w-2 h-[2px] rounded-full shadow-[0_0_5px_#22C55E]"
                     />
                     <span className="flex items-center gap-[1px]">
-                      <Sparkles className="w-2 h-2 text-[#00F0FF]" />
+                      <Sparkles className="w-2 h-2 text-[#15803D]" />
                       <span className="font-mono text-[4.5px] font-extrabold leading-none">RGB</span>
                     </span>
                   </button>
@@ -1441,9 +1463,9 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                     }}
                     aria-label={`Preset EQ (${presetEqMode})`}
                     title={`EQ Preset: ${presetEqMode}`}
-                    className="cd-touch-bar-btn flex flex-col items-center justify-center gap-[1px] text-[#38BDF8] cursor-pointer active:translate-y-[0.5px]"
+                    className="cd-touch-bar-btn flex flex-col items-center justify-center gap-[1px] text-[#0F172A] cursor-pointer active:translate-y-[0.5px]"
                   >
-                    <span className="w-1.5 h-[2px] rounded-full bg-[#38BDF8] shadow-[0_0_5px_#38BDF8]" />
+                    <span className="w-2 h-[2px] rounded-full bg-[#22C55E] shadow-[0_0_5px_#22C55E]" />
                     <span className="font-mono text-[4.5px] font-extrabold leading-none truncate max-w-full px-0.5">
                       {presetEqMode}
                     </span>
@@ -1455,7 +1477,7 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
               <div
                 id="cd-changer-drawer"
                 data-tray-phase={stagePose.phase}
-                className="relative flex-1 min-h-[146px] sm:min-h-[196px] w-full rounded-[7px] bg-gradient-to-b from-[#1D222B] via-[#101319] to-[#080A0E] border-2 border-[#475569] p-1.5 sm:p-2 flex flex-col gap-1.5 overflow-hidden shadow-[0_6px_16px_rgba(0,0,0,0.85)]"
+                className="relative flex-1 min-h-[146px] sm:min-h-[196px] w-full rounded-[6px] bg-gradient-to-b from-[#2A2E35] via-[#1C1F24] to-[#111317] border-2 border-[#3B3E44] p-1.5 sm:p-2 flex flex-col gap-1 overflow-hidden shadow-[0_6px_16px_rgba(0,0,0,0.88)]"
               >
                 <div className="flex items-center justify-between gap-1 shrink-0">
                   <div className="flex items-center gap-0.5 sm:gap-1">
@@ -1471,7 +1493,7 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                           aria-label={`Select Changer Disc ${slotNum}`}
                           className={`h-[18px] sm:h-[20px] px-1.5 rounded-[3px] border font-mono text-[6.5px] sm:text-[7px] font-bold flex items-center gap-1 cursor-pointer active:translate-y-[1px] ${
                             isActiveSlot
-                              ? 'bg-[#1E293B] border-[#22C55E] text-white shadow-[0_0_8px_rgba(34,197,94,0.35)]'
+                              ? 'bg-[#181A1F] border-[#22C55E] text-white shadow-[0_0_8px_rgba(34,197,94,0.4)]'
                               : 'cd-silver-rocker-btn text-[#0F172A]'
                           }`}
                         >
@@ -1525,13 +1547,14 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                   id="cd-enlarged-playing-window"
                   data-center-disc-diameter-pct={CD_HIFI_SYSTEM_PROPORTIONS.centerDiscDiameterPct}
                   style={{ perspective: '700px' }}
-                  className="cd-smoked-disc-window relative flex-1 min-h-[124px] sm:min-h-[168px] w-full rounded-[6px] flex items-center justify-center px-2 sm:px-3 overflow-hidden"
+                  className="cd-smoked-disc-window relative flex-1 min-h-[118px] sm:min-h-[158px] w-full rounded-[5px] flex items-center justify-center px-2 sm:px-3 overflow-hidden"
                 >
                   <div
                     ref={cdBayBacklightRef}
                     aria-hidden="true"
                     style={{
-                      background: 'radial-gradient(circle at 50% 50%, #00F0FF38 0%, transparent 72%)',
+                      background:
+                        'radial-gradient(circle at 50% 50%, rgba(52, 211, 153, 0.28) 0%, rgba(16, 185, 129, 0.12) 48%, transparent 76%)',
                     }}
                     className="pointer-events-none absolute inset-0 z-0"
                   />
@@ -1756,6 +1779,17 @@ export const CdHifiDeck: React.FC<CdHifiDeckProps> = React.memo(
                       />
                     </div>
                   </div>
+                </div>
+
+                {/* Dark Gunmetal Lower Tray Chin Stamped With Crisp White SONY Logo */}
+                <div
+                  id="cd-tray-lower-chin-sony"
+                  data-testid="cd-tray-lower-chin-sony"
+                  className="w-full h-[14px] sm:h-[16px] rounded-[2px] bg-gradient-to-b from-[#2A2E35] to-[#1C1F24] border border-[#3B3E44] flex items-center justify-center shrink-0"
+                >
+                  <span className="font-serif text-[7px] sm:text-[8.5px] font-black tracking-[0.26em] text-white uppercase leading-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.95)]">
+                    SONY
+                  </span>
                 </div>
               </div>
 

@@ -191,54 +191,80 @@ export const ClickWheelHifiDock: React.FC<ClickWheelHifiDockProps> = React.memo(
                 })}
               </div>
 
-              {/* PART 2.1: Strict Bottom Finish Order: 1. White, 2. Silver, 3. Space Grey (or Nano 7-Color Row when Nano active) */}
+              {/* PART 1.2: 4 Classic Colorways: 1. White, 2. Silver, 3. Space Grey, 4. Black & Red (or Nano 7-Color Row when Nano active) */}
               {!isNano ? (
                 <div
                   id="cw-dock-finish-ordered-row"
-                  className="grid grid-cols-3 gap-1.5"
+                  className="grid grid-cols-4 gap-1"
                 >
                   <button
                     id="btn-cw-finish-official-white"
                     type="button"
+                    data-cw-finish-btn="official-white"
                     data-active={
                       supportsFinish && gen3Finish === 'official-white' ? 'true' : 'false'
                     }
                     aria-pressed={supportsFinish && gen3Finish === 'official-white'}
                     onClick={() => onSelectFinish('official-white')}
                     aria-label="White Finish"
+                    title="Classic White"
                     style={UNIFORM_DOCK_BTN_STYLE}
-                    className="cw-dock-recessed-btn px-1.5 rounded-full gap-1 text-[9.5px] font-semibold text-[#1D1D1F] cursor-pointer whitespace-nowrap min-w-0"
+                    className="cw-dock-recessed-btn px-0.5 rounded-full flex-col gap-[1.5px] text-[8.5px] leading-none font-semibold text-[#1D1D1F] cursor-pointer whitespace-nowrap min-w-0"
                   >
                     <span className="w-2.5 h-2.5 rounded-full bg-[#FFFFFF] border border-[#CBD5E1] shadow-[0_0_0_1px_rgba(255,255,255,0.9)] shrink-0" />
-                    <span className="truncate">White</span>
+                    <span>White</span>
                   </button>
 
                   <button
                     id="btn-cw-finish-white"
                     type="button"
+                    data-cw-finish-btn="white"
                     data-active={supportsFinish && gen3Finish === 'white' ? 'true' : 'false'}
                     aria-pressed={supportsFinish && gen3Finish === 'white'}
                     onClick={() => onSelectFinish('white')}
                     aria-label="Silver Aluminum Finish"
+                    title="Classic Silver"
                     style={UNIFORM_DOCK_BTN_STYLE}
-                    className="cw-dock-recessed-btn px-1.5 rounded-full gap-1 text-[9.5px] font-semibold text-[#1D1D1F] cursor-pointer whitespace-nowrap min-w-0"
+                    className="cw-dock-recessed-btn px-0.5 rounded-full flex-col gap-[1.5px] text-[8.5px] leading-none font-semibold text-[#1D1D1F] cursor-pointer whitespace-nowrap min-w-0"
                   >
                     <span className="w-2.5 h-2.5 rounded-full bg-[#E5E7EB] border border-[#9CA3AF] shrink-0" />
-                    <span className="truncate">Silver</span>
+                    <span>Silver</span>
                   </button>
 
                   <button
                     id="btn-cw-finish-black"
                     type="button"
+                    data-cw-finish-btn="black"
                     data-active={supportsFinish && gen3Finish === 'black' ? 'true' : 'false'}
                     aria-pressed={supportsFinish && gen3Finish === 'black'}
                     onClick={() => onSelectFinish('black')}
                     aria-label="Space Grey Anodized Finish"
+                    title="Classic Space Gray"
                     style={UNIFORM_DOCK_BTN_STYLE}
-                    className="cw-dock-recessed-btn px-1.5 rounded-full gap-1 text-[9.5px] font-semibold text-[#1D1D1F] cursor-pointer whitespace-nowrap min-w-0"
+                    className="cw-dock-recessed-btn px-0.5 rounded-full flex-col gap-[1.5px] text-[8.5px] leading-none font-semibold text-[#1D1D1F] cursor-pointer whitespace-nowrap min-w-0"
                   >
                     <span className="w-2.5 h-2.5 rounded-full bg-[#33363E] border border-black/50 shrink-0" />
-                    <span className="truncate">Grey</span>
+                    <span>Grey</span>
+                  </button>
+
+                  <button
+                    id="btn-cw-finish-classic-black-red"
+                    type="button"
+                    data-cw-finish-btn="classic-black-red"
+                    data-active={
+                      supportsFinish && gen3Finish === 'classic-black-red' ? 'true' : 'false'
+                    }
+                    aria-pressed={supportsFinish && gen3Finish === 'classic-black-red'}
+                    onClick={() => onSelectFinish('classic-black-red')}
+                    aria-label="Black and Red Special Edition Finish"
+                    title="Black & Red Special Edition"
+                    style={UNIFORM_DOCK_BTN_STYLE}
+                    className="cw-dock-recessed-btn px-0.5 rounded-full flex-col gap-[1.5px] text-[8.5px] leading-none font-semibold text-[#1D1D1F] cursor-pointer whitespace-nowrap min-w-0"
+                  >
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#141517] border border-black/80 flex items-center justify-center shrink-0">
+                      <span className="w-[6px] h-[6px] rounded-full border-[1.5px] border-[#C81822] bg-[#141517]" />
+                    </span>
+                    <span>Blk/Red</span>
                   </button>
                 </div>
               ) : (
@@ -358,7 +384,8 @@ export const ClickWheelHifiDock: React.FC<ClickWheelHifiDockProps> = React.memo(
             >
               {onToggleDeviceOnlyMode && (
                 <button
-                  id="btn-cw-focus-mode"
+                  id="toggle-device-only-btn"
+                  data-testid="btn-cw-focus-mode"
                   type="button"
                   aria-label="Enter Pure Focus Mode"
                   onClick={onToggleDeviceOnlyMode}

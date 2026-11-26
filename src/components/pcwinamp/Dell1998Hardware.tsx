@@ -2946,14 +2946,14 @@ export const Dell1998HorizontalDesktopCpu: React.FC<Dell1998CpuTowerProps> = Rea
         data-pc-powered={pcPoweredOn ? 'true' : 'false'}
         aria-label="1998 Dell OptiPlex Horizontal Desktop PC"
         style={{
-          width: '96%',
-          height: 'clamp(68px, 10.5dvh, 88px)',
+          width: '100%',
+          height: 'clamp(78px, 11.5dvh, 98px)',
           background: 'linear-gradient(180deg, #E2DDD0 0%, #C7C0B0 58%, #B4ADA0 100%)',
           boxShadow:
             'inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.78), inset -2px -2px 0 rgba(108, 101, 88, 0.82), 0 8px 18px rgba(0, 0, 0, 0.55)',
           border: '1px solid #968F80',
         }}
-        className="relative -mt-[2px] rounded-[5px] px-2 py-1.5 flex items-center justify-between gap-2 shrink-0 select-none overflow-hidden"
+        className="relative -mt-[2px] rounded-[5px] px-2.5 py-1.5 flex items-center justify-between gap-2 shrink-0 select-none overflow-hidden"
       >
         <div className="pcw-beige-abs-grain absolute inset-0 rounded-[inherit]" />
 
@@ -2966,9 +2966,9 @@ export const Dell1998HorizontalDesktopCpu: React.FC<Dell1998CpuTowerProps> = Rea
         {/* LEFT SIDE: Dell Branding, Intel Pentium II & Win98 Stickers, Cooling Louvers & Power/Reset Controls */}
         <div className="relative z-10 flex items-center gap-2 shrink-0">
           {/* Branding + Stickers + Louvers Stack */}
-          <div className="flex flex-col justify-between gap-1">
+          <div className="flex flex-col justify-between gap-1.5">
             <div className="flex items-center gap-1.5">
-              <span className="font-sans text-[10px] font-black tracking-[0.13em] text-[#4A4D52]">
+              <span className="font-sans text-[10.5px] font-black tracking-[0.13em] text-[#4A4D52]">
                 D<span className="inline-block -rotate-12">E</span>LL
               </span>
 
@@ -3003,13 +3003,13 @@ export const Dell1998HorizontalDesktopCpu: React.FC<Dell1998CpuTowerProps> = Rea
               className="grid grid-cols-6 gap-[2px] px-1 py-[2px] bg-[#C2BCAE] border border-[#9C9586] rounded-[1.5px]"
             >
               {[0, 1, 2, 3, 4, 5].map((col) => (
-                <span key={col} className="w-[2px] h-[9px] bg-[#5F5A50] rounded-full" />
+                <span key={col} className="w-[2px] h-[10px] bg-[#5F5A50] rounded-full" />
               ))}
             </div>
           </div>
 
           {/* Recessed Concave Power Button, Reset Button, Green Power LED & Amber HDD LED */}
-          <div className="flex items-center gap-1.5 pl-1 border-l border-[#A8A192]">
+          <div className="flex items-center gap-1.5 pl-1.5 border-l border-[#A8A192]">
             <div className="flex flex-col items-center gap-1">
               <button
                 id="cpu-power-btn"
@@ -3064,101 +3064,107 @@ export const Dell1998HorizontalDesktopCpu: React.FC<Dell1998CpuTowerProps> = Rea
           </div>
         </div>
 
-        {/* CENTER-RIGHT: 5.25" Horizontal CD-ROM Drive Bay */}
+        {/* RIGHT SIDE: Vertically Stacked 5.25" CD-ROM Drive (Top) & 3.5" Floppy Disk Drive (Bottom) */}
         <div
-          data-testid="dell-horizontal-cdrom-bay"
-          className="relative z-10 flex-1 min-w-[84px] max-w-[140px] bg-[#CCC6B8] border border-[#948E80] shadow-[inset_1px_1px_0_#ECE8DE] px-1.5 py-1 rounded-[2px] flex flex-col justify-between"
+          data-testid="dell-horizontal-stacked-drives"
+          style={{ width: '46%' }}
+          className="relative z-10 flex flex-col justify-center gap-[5px] shrink-0"
         >
-          <div className="flex items-center justify-between gap-1 mb-[2px]">
-            <span className="font-sans text-[5.8px] font-bold text-[#4D5056] tracking-wider uppercase">
-              32X MAX
-            </span>
-            <span className="font-sans text-[5.2px] font-semibold text-[#666970]">
-              CD-ROM
-            </span>
-          </div>
-
-          {/* Wide CD-ROM Tray Seam */}
+          {/* TOP BAY: 5.25" Horizontal CD-ROM Drive Bay */}
           <div
-            className={`w-full h-[8px] bg-gradient-to-b from-[#E0DBD1] to-[#BEB8A8] border border-[#8A8476] rounded-[1px] flex items-center justify-center transition-transform ${
-              cdTrayOpen ? 'translate-y-[1px] brightness-90' : ''
-            }`}
+            data-testid="dell-horizontal-cdrom-bay"
+            className="w-full bg-[#D8D2C5] border border-[#948E80] shadow-[inset_1px_1px_0_#ECE8DE] px-1.5 py-[2.5px] rounded-[2px] flex flex-col justify-between"
           >
-            <span className="w-[46%] h-[1px] bg-[#746E62]" />
-          </div>
-
-          {/* Headphone Jack + Volume Thumbwheel + Pinhole + Access LED + Rectangular Eject Button */}
-          <div className="mt-[3px] flex items-center justify-between gap-1">
-            <div className="flex items-center gap-[3px]">
-              {/* 3.5mm Headphone Jack */}
-              <span
-                title="3.5mm Headphone Jack"
-                className="w-[4px] h-[4px] rounded-full bg-[#1F2124] border border-[#7C7668]"
-              />
-              {/* Thumbwheel Volume Knob */}
-              <span
-                title="Volume Thumbwheel"
-                className="w-[7px] h-[2.5px] bg-[#7E786A] rounded-full"
-              />
-              {/* Emergency Eject Pinhole */}
-              <span className="w-[2px] h-[2px] rounded-full bg-[#3A3832]" />
-              {/* Green Access LED */}
-              <span
-                className={`w-[4px] h-[4px] rounded-full ${
-                  pcPoweredOn && (isPlaying || cdTrayOpen)
-                    ? 'bg-[#00E640] shadow-[0_0_4px_#00E640]'
-                    : 'bg-[#404A40]'
-                }`}
-              />
+            {/* Wide CD-ROM Tray Seam with 32X MAX Silkscreen */}
+            <div
+              className={`w-full h-[9px] bg-gradient-to-b from-[#E0DBD1] to-[#BEB8A8] border border-[#8A8476] rounded-[1px] px-1 flex items-center justify-between transition-transform ${
+                cdTrayOpen ? 'translate-y-[1px] brightness-90' : ''
+              }`}
+            >
+              <span className="font-sans text-[5px] font-bold text-[#4D5056] tracking-wider uppercase leading-none">
+                32X MAX
+              </span>
+              <span className="w-[38%] h-[1px] bg-[#746E62]" />
+              <span className="font-sans text-[4.8px] font-semibold text-[#666970] leading-none">
+                CD-ROM
+              </span>
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setCdTrayOpen((o) => !o);
-                onEjectCd();
-              }}
-              aria-label="Eject CD-ROM Tray"
-              title="Open / Close 32X CD-ROM Tray"
-              className="w-[13px] h-[6px] bg-[#D8D2C4] border border-[#807A6C] rounded-[1px] shadow-[inset_0.5px_0.5px_0_#FFFFFF] cursor-pointer active:translate-y-[0.5px]"
-            />
-          </div>
-        </div>
+            {/* Headphone Jack + Volume Thumbwheel + Pinhole + Access LED + Rectangular Eject Button */}
+            <div className="mt-[2px] flex items-center justify-between gap-1">
+              <div className="flex items-center gap-[3px]">
+                {/* 3.5mm Headphone Jack */}
+                <span
+                  title="3.5mm Headphone Jack"
+                  className="w-[3.5px] h-[3.5px] rounded-full bg-[#1F2124] border border-[#7C7668]"
+                />
+                {/* Thumbwheel Volume Knob */}
+                <span
+                  title="Volume Thumbwheel"
+                  className="w-[7px] h-[2px] bg-[#7E786A] rounded-full"
+                />
+                {/* Emergency Eject Pinhole */}
+                <span className="w-[2px] h-[2px] rounded-full bg-[#3A3832]" />
+                {/* Green Access LED */}
+                <span
+                  className={`w-[4px] h-[4px] rounded-full ${
+                    pcPoweredOn && (isPlaying || cdTrayOpen)
+                      ? 'bg-[#00E640] shadow-[0_0_4px_#00E640]'
+                      : 'bg-[#404A40]'
+                  }`}
+                />
+              </div>
 
-        {/* FAR-RIGHT: 3.5" Horizontal Floppy Disk Drive Bay */}
-        <div
-          id="dell-floppy-drive-bay"
-          data-testid="dell-floppy-drive-bay"
-          className="relative z-10 w-[74px] shrink-0 bg-[#CEC8BA] border border-[#928C7E] shadow-[inset_1px_1px_0_#ECE8DE] px-1.5 py-1 rounded-[2px] flex flex-col justify-between"
-        >
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-[5.5px] font-bold text-[#5A564C]">FDD 3.5&quot;</span>
-            <span
-              data-testid="cpu-floppy-led"
-              data-led-on={pcPoweredOn && floppyLedActive ? 'true' : 'false'}
-              className={`w-[6px] h-[3.5px] rounded-[1px] border border-black/30 ${
-                pcPoweredOn && floppyLedActive
-                  ? 'bg-[#00FF3C] shadow-[0_0_6px_#00FF3C]'
-                  : 'bg-[#2C3A2E]'
-              }`}
-            />
+              <button
+                type="button"
+                onClick={() => {
+                  setCdTrayOpen((o) => !o);
+                  onEjectCd();
+                }}
+                aria-label="Eject CD-ROM Tray"
+                title="Open / Close 32X CD-ROM Tray"
+                className="w-[14px] h-[5.5px] bg-[#D8D2C4] border border-[#807A6C] rounded-[1px] shadow-[inset_0.5px_0.5px_0_#FFFFFF] cursor-pointer active:translate-y-[0.5px]"
+              />
+            </div>
           </div>
 
-          {/* Dark Insertion Slot with Centered Notch & Spring-Loaded Dust Flap */}
-          <div className="my-[2.5px] relative w-full h-[8px] bg-[#1A1C20] border border-[#787264] rounded-[1px] flex items-center justify-center">
-            <span className="w-[34%] h-[6px] bg-[#2D3036] border-x border-[#4D5159]" />
-          </div>
+          {/* BOTTOM BAY: 3.5" Horizontal Floppy Disk Drive Bay (Strictly Below CD-ROM) */}
+          <div
+            id="dell-floppy-drive-bay"
+            data-testid="dell-floppy-drive-bay"
+            className="w-full bg-[#CEC8BA] border border-[#928C7E] shadow-[inset_1px_1px_0_#ECE8DE] px-1.5 py-[2.5px] rounded-[2px] flex flex-col justify-between"
+          >
+            {/* Dark Insertion Slot with Centered Notch & Spring-Loaded Dust Flap */}
+            <div className="relative w-full h-[8px] bg-[#1A1C20] border border-[#787264] rounded-[1px] flex items-center justify-center">
+              <span className="w-[34%] h-[6px] bg-[#2D3036] border-x border-[#4D5159]" />
+            </div>
 
-          {/* Protruding Rectangular Beige Eject Button */}
-          <div className="flex items-center justify-end">
-            <button
-              type="button"
-              data-testid="cpu-floppy-eject-btn"
-              onClick={onPressFloppyEject}
-              aria-label="Eject 3.5-inch Floppy Disk"
-              title="Eject active 3.5-inch floppy disk"
-              className="w-[15px] h-[6.5px] bg-[#DFD9CB] border border-[#7A7466] rounded-[1px] shadow-[inset_1px_1px_0_#FFFFFF] cursor-pointer active:translate-y-[0.5px]"
-            />
+            {/* Bottom Row: FDD 3.5" Label + Reactive Green Floppy Activity LED + Protruding Rectangular Eject Button */}
+            <div className="mt-[2px] flex items-center justify-between gap-1">
+              <div className="flex items-center gap-1.5">
+                <span className="font-mono text-[5px] font-bold text-[#5A564C] leading-none">
+                  FDD 3.5&quot;
+                </span>
+                <span
+                  data-testid="cpu-floppy-led"
+                  data-led-on={pcPoweredOn && floppyLedActive ? 'true' : 'false'}
+                  className={`w-[6px] h-[3.5px] rounded-[1px] border border-black/30 ${
+                    pcPoweredOn && floppyLedActive
+                      ? 'bg-[#00FF00] shadow-[0_0_6px_#00FF00]'
+                      : 'bg-[#2C3A2E]'
+                  }`}
+                />
+              </div>
+
+              <button
+                type="button"
+                data-testid="cpu-floppy-eject-btn"
+                onClick={onPressFloppyEject}
+                aria-label="Eject 3.5-inch Floppy Disk"
+                title="Eject active 3.5-inch floppy disk"
+                className="w-[14px] h-[5.5px] bg-[#DFD9CB] border border-[#7A7466] rounded-[1px] shadow-[inset_1px_1px_0_#FFFFFF] cursor-pointer active:translate-y-[0.5px]"
+              />
+            </div>
           </div>
         </div>
       </aside>

@@ -64,6 +64,7 @@ import {
   computeIpodScaledDimensions,
   computeFloatingVerticalCardBouncePose,
   computeOrbitingVerticalCard3DPose,
+  stepClickWheelGenerationByVerticalSwipe,
   VERTICAL_PLAYLIST_CARD_SPEC,
   type ClickWheelPaneId,
   type ClickWheelTrackChangePhase,
@@ -75,7 +76,6 @@ import {
   type ClickWheelNowPlayingMode,
   type IpodScaleMode,
 } from '../utils/clickWheelLogic';
-import { Smartphone } from 'lucide-react';
 import { retroAudio } from '../utils/retroAudioEngine';
 import { playbackClockStore, usePlaybackSecond } from '../utils/playbackStore';
 import { SyncedLyricsPanel } from './SyncedLyricsPanel';
@@ -270,11 +270,23 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
 }) => {
   useThemeAssets('click-wheel', clickWheelCss);
   const { doubleTapHideArtBind } = useDoubleTapHideArt(onToggleHideBoxArt);
+  const [hasSwipedModelSession, setHasSwipedModelSession] = useState<boolean>(false);
+  const [hasDoubleTappedFocusSession, setHasDoubleTappedFocusSession] = useState<boolean>(false);
+  const lastFocusToggleMsRef = useRef<number>(0);
+  const lastChassisTapRef = useRef<{ timeMs: number; x: number; y: number } | null>(null);
+
+  const triggerChassisFocusModeToggle = useCallback(() => {
+    if (!onToggleDeviceOnlyMode) return;
+    const now = performance.now();
+    if (now - lastFocusToggleMsRef.current < 450) return;
+    lastFocusToggleMsRef.current = now;
+    setHasDoubleTappedFocusSession(true);
+    onToggleDeviceOnlyMode();
+  }, [onToggleDeviceOnlyMode]);
+
   const chassisDoubleTap = useDoubleTapHideArt({
     enabled: Boolean(onToggleDeviceOnlyMode),
-    onHide: () => {
-      if (onToggleDeviceOnlyMode) onToggleDeviceOnlyMode();
-    },
+    onHide: triggerChassisFocusModeToggle,
   });
   const isStandby = track.id === 'standby-empty' || track.durationSec <= 0;
   const activeLoopsEnabled = shouldRunActiveAnimationLoops(
@@ -371,9 +383,12 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
   const isGen3 = generation === 'gen3';
   const isNano = generation === 'nano';
   const isColorSplit = isGen3 || isNano;
+  const isClassicBlackRed =
+    !isNano && generationSpec.supportsFinishToggle && gen3Finish === 'classic-black-red';
   const isDarkAnodized = isNano
     ? nanoColorSpec.isDarkChassis
-    : generationSpec.supportsFinishToggle && gen3Finish === 'black';
+    : generationSpec.supportsFinishToggle &&
+      (gen3Finish === 'black' || gen3Finish === 'classic-black-red');
   const isOfficialWhite =
     !isNano && generationSpec.supportsFinishToggle && gen3Finish === 'official-white';
   const isMonoLcd = isGen1 || isGen2;
@@ -510,9 +525,10 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
     triggerDockAnimation(true, true);
   }, [lowPowerMode, triggerDockAnimation]);
 
-  // Mobile Vertical horizontal swipe across iPod stage cycles generation cleanly (220ms directional slide)
+  // Vertical swipe (Swipe Up / Swipe Down) across iPod stage cycles generation cleanly (220ms vertical slide-and-fade)
   const mobileSwipeStartRef = useRef<{ x: number; y: number } | null>(null);
-  const [genSwipeShiftPx, setGenSwipeShiftPx] = useState<number>(0);
+  const lastSwipeTriggerMsRef = useRef<number>(0);
+  const [genSwipeOffsetYPx, setGenSwipeOffsetYPx] = useState<number>(0);
   const genSwipeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -523,38 +539,48 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
     };
   }, []);
 
-  const stepGenerationBySwipe = useCallback(
-    (direction: 'next' | 'prev') => {
-      const curIdx = CLICK_WHEEL_GENERATION_ORDER.indexOf(generation);
-      const nextIdx =
-        direction === 'next'
-          ? (curIdx + 1) % CLICK_WHEEL_GENERATION_ORDER.length
-          : (curIdx - 1 + CLICK_WHEEL_GENERATION_ORDER.length) %
-            CLICK_WHEEL_GENERATION_ORDER.length;
-      const nextGen = CLICK_WHEEL_GENERATION_ORDER[nextIdx];
-      if (!nextGen || nextGen === generation) return;
+  const executeVerticalGenerationSwipe = useCallback(
+    (deltaY: number, deltaX: number): boolean => {
+      const now = performance.now();
+      if (now - lastSwipeTriggerMsRef.current < 180) return false;
+      const result = stepClickWheelGenerationByVerticalSwipe(generation, deltaY, deltaX);
+      if (!result) return false;
+      lastSwipeTriggerMsRef.current = now;
+      setHasSwipedModelSession(true);
 
       if (!prefersReducedMotion && !lowPowerMode) {
-        setGenSwipeShiftPx(direction === 'next' ? 28 : -28);
+        setGenSwipeOffsetYPx(result.direction === 'up' ? 22 : -22);
         if (genSwipeTimerRef.current !== null) {
           window.clearTimeout(genSwipeTimerRef.current);
         }
         window.requestAnimationFrame(() => {
-          setGenSwipeShiftPx(0);
+          setGenSwipeOffsetYPx(0);
         });
         genSwipeTimerRef.current = window.setTimeout(() => {
-          setGenSwipeShiftPx(0);
+          setGenSwipeOffsetYPx(0);
           genSwipeTimerRef.current = null;
-        }, 230);
+        }, 220);
       }
-      handleSelectGeneration(nextGen);
+      handleSelectGeneration(result.nextGeneration);
+      return true;
     },
     [generation, prefersReducedMotion, lowPowerMode, handleSelectGeneration]
   );
 
+  const isTargetInsideWheelOrScrollList = (target: Element | null): boolean => {
+    if (!target) return false;
+    return Boolean(
+      target.closest('#cw-wheel-ring') ||
+        target.closest('#cw-gen1-static-ring') ||
+        target.closest('#cw-music-list') ||
+        target.closest('#cw-pane-lyrics') ||
+        target.closest('button')
+    );
+  };
+
   const handleMobileStagePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     const target = e.target as Element | null;
-    if (target && (target.closest('#cw-wheel-ring') || target.closest('button'))) {
+    if (isTargetInsideWheelOrScrollList(target)) {
       mobileSwipeStartRef.current = null;
       return;
     }
@@ -568,12 +594,36 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
       if (!start) return;
       const dx = e.clientX - start.x;
       const dy = e.clientY - start.y;
-      if (Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      if (executeVerticalGenerationSwipe(dy, dx)) {
         e.stopPropagation();
-        stepGenerationBySwipe(dx < 0 ? 'next' : 'prev');
       }
     },
-    [stepGenerationBySwipe]
+    [executeVerticalGenerationSwipe]
+  );
+
+  const handleMobileStageTouchStart = useCallback((e: React.TouchEvent<HTMLDivElement>) => {
+    const target = e.target as Element | null;
+    if (isTargetInsideWheelOrScrollList(target) || e.touches.length !== 1) {
+      mobileSwipeStartRef.current = null;
+      return;
+    }
+    const t = e.touches[0];
+    mobileSwipeStartRef.current = { x: t.clientX, y: t.clientY };
+  }, []);
+
+  const handleMobileStageTouchEnd = useCallback(
+    (e: React.TouchEvent<HTMLDivElement>) => {
+      const start = mobileSwipeStartRef.current;
+      mobileSwipeStartRef.current = null;
+      if (!start || e.changedTouches.length === 0) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - start.x;
+      const dy = t.clientY - start.y;
+      if (executeVerticalGenerationSwipe(dy, dx)) {
+        e.stopPropagation();
+      }
+    },
+    [executeVerticalGenerationSwipe]
   );
 
   const handleMobileStagePointerCancel = useCallback(() => {
@@ -1666,6 +1716,70 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
     </div>
   );
 
+  const isTargetInsideWheelOrScreen = (target: HTMLElement | null): boolean => {
+    if (!target) return false;
+    return Boolean(
+      target.closest('#cw-wheel-ring') ||
+        target.closest('#cw-gen1-static-ring') ||
+        target.closest('#cw-click-wheel') ||
+        target.closest('#cw-screen-frame') ||
+        target.closest('.cw-glass-bezel-silver') ||
+        target.closest('.cw-glass-bezel-dark') ||
+        target.closest('button')
+    );
+  };
+
+  const renderSmartFlankingTooltips = () => {
+    if (isDeviceOnlyMode) return null;
+    return (
+      <>
+        {/* Left Smart Tooltip: Swipe up or down to change iPod */}
+        <div
+          id="cw-smart-tooltip-left"
+          data-testid="cw-smart-tooltip-left"
+          data-gesture-completed={hasSwipedModelSession ? 'true' : 'false'}
+          aria-hidden="true"
+          style={{
+            opacity: hasSwipedModelSession ? 0.45 : 1,
+          }}
+          className="cw-smart-tooltip-card absolute left-1 top-1/2 -translate-y-1/2 flex flex-col items-center justify-center gap-1 select-none"
+        >
+          <span className="cw-smart-chevron-breathe inline-flex flex-col items-center justify-center leading-none text-[#007AFF] text-[10px] font-bold">
+            <span>⌃</span>
+            <span className="-mt-1">⌄</span>
+          </span>
+          <span>Swipe up or down to change iPod</span>
+          <span
+            aria-hidden="true"
+            className="absolute -right-[4px] top-1/2 -translate-y-1/2 w-[7px] h-[7px] rotate-45 bg-white/75 border-t border-r border-black/[0.08]"
+          />
+        </div>
+
+        {/* Right Smart Tooltip: Double tap iPod to enter focus mode */}
+        <div
+          id="cw-smart-tooltip-right"
+          data-testid="cw-smart-tooltip-right"
+          data-gesture-completed={hasDoubleTappedFocusSession ? 'true' : 'false'}
+          aria-hidden="true"
+          style={{
+            opacity: hasDoubleTappedFocusSession ? 0.45 : 1,
+          }}
+          className="cw-smart-tooltip-card absolute right-1 top-1/2 -translate-y-1/2 flex flex-col items-center justify-center gap-1 select-none"
+        >
+          <span className="cw-smart-ripple-pulse relative inline-flex items-center justify-center w-3.5 h-3.5">
+            <span className="absolute inset-0 rounded-full border border-[#007AFF]/65" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[#007AFF]" />
+          </span>
+          <span>Double tap iPod to enter focus mode</span>
+          <span
+            aria-hidden="true"
+            className="absolute -left-[4px] top-1/2 -translate-y-1/2 w-[7px] h-[7px] rotate-45 bg-white/75 border-b border-l border-black/[0.08]"
+          />
+        </div>
+      </>
+    );
+  };
+
   const renderIpodHardwareUnit = () => (
     <div
       key={`cw-dock-drop-${dockAnimKey}`}
@@ -1677,19 +1791,24 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
       }}
       style={{
         zIndex: 25,
-        transform:
-          unitSwapPhase !== 'docked'
-            ? `translate3d(${genSwipeShiftPx}px, ${unitSwapPose.translateYPx}px, 0) scale(${unitSwapPose.scale})`
-            : genSwipeShiftPx !== 0
-              ? `translate3d(${genSwipeShiftPx}px, 0, 0)`
+        transform: isMobilePortrait
+          ? genSwipeOffsetYPx !== 0
+            ? `translate3d(0, ${genSwipeOffsetYPx}px, 0)`
+            : undefined
+          : unitSwapPhase !== 'docked'
+            ? `translate3d(0, ${unitSwapPose.translateYPx + genSwipeOffsetYPx}px, 0) scale(${unitSwapPose.scale})`
+            : genSwipeOffsetYPx !== 0
+              ? `translate3d(0, ${genSwipeOffsetYPx}px, 0)`
               : undefined,
-        opacity: unitSwapPose.opacity,
+        opacity: isMobilePortrait ? 1 : unitSwapPose.opacity,
         transition: prefersReducedMotion
           ? 'none'
-          : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+          : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease',
       }}
-      className={`relative flex items-center justify-center shrink-0 ${
-        dockDropping ? 'cw-docked-dropping' : 'cw-docked-lean'
+      className={`relative flex justify-center shrink-0 ${
+        isMobilePortrait
+          ? 'items-start w-full h-full'
+          : `items-center ${dockDropping ? 'cw-docked-dropping' : 'cw-docked-lean'}`
       }`}
     >
       <div
@@ -1704,21 +1823,42 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
         data-stutter-active={stutterPulseActive ? 'true' : 'false'}
         onDoubleClick={(e) => {
           const target = e.target as HTMLElement | null;
-          if (target && (target.closest('#cw-click-wheel') || target.closest('#cw-screen-frame') || target.closest('.cw-glass-bezel-silver') || target.closest('.cw-glass-bezel-dark'))) {
+          if (isTargetInsideWheelOrScreen(target)) {
             return;
           }
-          chassisDoubleTap.onDoubleClick(e);
+          e.stopPropagation();
+          triggerChassisFocusModeToggle();
+        }}
+        onClick={(e) => {
+          const target = e.target as HTMLElement | null;
+          if (isTargetInsideWheelOrScreen(target)) {
+            lastChassisTapRef.current = null;
+            return;
+          }
+          const now = performance.now();
+          const prev = lastChassisTapRef.current;
+          if (
+            prev &&
+            now - prev.timeMs <= 350 &&
+            Math.hypot(e.clientX - prev.x, e.clientY - prev.y) <= 36
+          ) {
+            lastChassisTapRef.current = null;
+            e.stopPropagation();
+            triggerChassisFocusModeToggle();
+            return;
+          }
+          lastChassisTapRef.current = { timeMs: now, x: e.clientX, y: e.clientY };
         }}
         onPointerDownCapture={(e) => {
           const target = e.target as HTMLElement | null;
-          if (target && (target.closest('#cw-click-wheel') || target.closest('#cw-screen-frame') || target.closest('.cw-glass-bezel-silver') || target.closest('.cw-glass-bezel-dark'))) {
+          if (isTargetInsideWheelOrScreen(target)) {
             return;
           }
           chassisDoubleTap.onPointerDownCapture(e);
         }}
         onPointerUpCapture={(e) => {
           const target = e.target as HTMLElement | null;
-          if (target && (target.closest('#cw-click-wheel') || target.closest('#cw-screen-frame') || target.closest('.cw-glass-bezel-silver') || target.closest('.cw-glass-bezel-dark'))) {
+          if (isTargetInsideWheelOrScreen(target)) {
             return;
           }
           chassisDoubleTap.onPointerUpCapture(e);
@@ -1737,9 +1877,15 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
             : 'width 320ms cubic-bezier(0.22, 1, 0.36, 1), height 320ms cubic-bezier(0.22, 1, 0.36, 1)',
           boxShadow: isNano
             ? `0 20px 40px rgba(0, 0, 0, 0.22), 0 0 0 1.5px ${nanoColorSpec.borderHex}, inset 0 1.5px 0 rgba(255,255,255,0.55)`
-            : '0 20px 40px rgba(0, 0, 0, 0.18), 0 0 0 2px #D5DAE2, 0 0 0 3px #8B929D, inset 0 1.5px 0 #FFFFFF',
+            : undefined,
         }}
         className={`cw-player-chassis ${
+          isMobilePortrait
+            ? isNano
+              ? 'ipod-mobile-chassis-nano'
+              : 'ipod-mobile-chassis-standard'
+            : ''
+        } ${
           isGen1
             ? 'cw-chassis-gen1'
             : isGen2
@@ -1748,11 +1894,13 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
                 ? nanoColorSpec.isDarkChassis
                   ? 'cw-chassis-gen3-black'
                   : 'cw-chassis-gen3'
-                : isDarkAnodized
-                  ? 'cw-chassis-gen3-black'
-                  : isOfficialWhite
-                    ? 'cw-chassis-official-white'
-                    : 'cw-chassis-gen3'
+                : isClassicBlackRed
+                  ? 'cw-chassis-classic-black-red'
+                  : isDarkAnodized
+                    ? 'cw-chassis-gen3-black'
+                    : isOfficialWhite
+                      ? 'cw-chassis-official-white'
+                      : 'cw-chassis-gen3'
         } relative flex flex-col items-center justify-between overflow-hidden shrink-0 ${
           isNano ? 'pt-[2.8cqw]' : 'pt-[3.2cqw]'
         }`}
@@ -1790,7 +1938,7 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
               ? 'none'
               : 'width 320ms cubic-bezier(0.22, 1, 0.36, 1)',
           }}
-          className={`relative z-20 flex flex-col overflow-hidden ${
+          className={`cw-screen-aperture relative z-20 flex flex-col overflow-hidden ${
             isColorSplit
               ? isDarkAnodized
                 ? 'cw-glass-bezel-dark'
@@ -1852,7 +2000,7 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
                   fontSize: isNano ? 'clamp(8px, 2cqh, 10.5px)' : 'clamp(8.5px, 2.2cqh, 11.5px)',
                   color: screenPalette.ink,
                 }}
-                className={`${screenTypeClass} pointer-events-none absolute left-1/2 -translate-x-1/2 max-w-[46%] font-bold truncate text-center`}
+                className={`${screenTypeClass} pointer-events-none flex-1 min-w-0 font-bold truncate text-left pl-0.5`}
               >
                 {activePane === 'music'
                   ? CW_MUSIC_LEVEL_LABELS[musicMenuLevel]
@@ -3115,11 +3263,13 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
                 touchAction: 'none',
               }}
               className={`${
-                isDarkAnodized
-                  ? 'cw-wheel-ring-dark'
-                  : isGen2
-                    ? 'cw-wheel-ring-gen2'
-                    : 'cw-wheel-ring'
+                isClassicBlackRed
+                  ? 'cw-wheel-ring-red'
+                  : isDarkAnodized
+                    ? 'cw-wheel-ring-dark'
+                    : isGen2
+                      ? 'cw-wheel-ring-gen2'
+                      : 'cw-wheel-ring'
               } relative rounded-full flex items-center justify-center select-none`}
             >
               {renderWheelCardinalButtons()}
@@ -3137,9 +3287,11 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
                 }}
                 style={{ width: '36%', height: '36%' }}
                 className={`${
-                  isDarkAnodized
-                    ? 'cw-center-select-btn cw-center-select-btn-dark'
-                    : 'cw-center-select-btn'
+                  isClassicBlackRed
+                    ? 'cw-center-select-btn cw-center-select-btn-black-red'
+                    : isDarkAnodized
+                      ? 'cw-center-select-btn cw-center-select-btn-dark'
+                      : 'cw-center-select-btn'
                 } relative z-10 rounded-full flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#007AFF]`}
               >
                 <span className="sr-only">Select</span>
@@ -3208,82 +3360,72 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
         ) : isMobilePortrait ? (
           /* =================================================================
              MOBILE VERTICAL PORTRAIT (`max-width: 767px AND orientation: portrait`)
-             1. Top: Enlarged 94%-Width 2011 Apple iMac Display
-             2. Middle: Horizontally Centered Aspect-Locked iPod (`0.608:1` / `0.43:1`) + Horizontal Swipe Switching
-             3. Bottom: Flush Single-Row Generation Pills + Finish/Nano Color Swatches
+             1. Row 1 (Top): 94%-Width 2011 Apple iMac Display (`max-height: 36dvh`)
+             2. Row 2 (Middle): Precision-Fitted iPod Stage (`container-type: size`) + Left/Right Smart Tooltips + Vertical Swipe Switching
+             3. Row 3 (Bottom): Flush Single-Row Generation Pills + Finish/Nano Color Swatches
              ================================================================= */
           <div
             id="cw-mobile-stacked-stage"
-            className="relative w-full h-full flex flex-col items-center justify-between pt-[calc(env(safe-area-inset-top,0px)+8px)] px-2.5 gap-1.5 overflow-hidden"
+            className="ipod-mobile-portrait-stage relative"
           >
-            {/* 1. Top Section: Enlarged 94%-Width 2011 Apple iMac Display */}
-            <ClickWheelImacBackdrop
-              metrics={mobileLayout}
-              isMobilePortrait={true}
-              isPlaying={isPlaying}
-              isDocumentHidden={isDocumentHidden}
-              trackTitle={isStandby ? 'Standby' : track.title}
-              trackArtist={isStandby ? 'Spotify' : track.artist}
-              trackArtworkUrl={track.artworkUrl}
-              youtubeVideoId={track.youtubeVideoId}
-              youtubeCandidateIds={imacYoutubeCandidates}
-              tracks={tracks}
-              activeTrackId={track.id}
-              playlistName={playlistName}
-              onSelectTrack={onSelectTrack}
-              openApp={openImacApp}
-              onToggleApp={setOpenImacApp}
-              onOpenSettingsPane={() => setOpenImacApp((cur) => (cur === 'prefs' ? 'none' : 'prefs'))}
-              onCycleGeneration={handleCycleGeneration}
-              renderLibraryWindowContent={renderImacLibraryWindow}
-              renderVideoWindowContent={renderImacVideoWindow}
-              volume={volume}
-              onChangeVolume={onChangeVolume}
-              shuffleEnabled={shuffleEnabled}
-              onToggleShuffle={onToggleShuffle}
-              repeatOne={repeatOne}
-              onToggleRepeatOne={onToggleRepeatOne}
-              lowPowerMode={lowPowerMode}
-              onToggleLowPowerMode={onToggleLowPowerMode}
-              nightMode={nightMode}
-              onToggleNightMode={onToggleNightMode}
-              hideBoxArt={hideBoxArt}
-              onToggleHideBoxArt={onToggleHideBoxArt}
-              onToggleDeviceOnlyMode={onToggleDeviceOnlyMode}
-            />
+            {/* Row 1 (Top — 2011 iMac Screen) */}
+            <div className="ipod-mobile-portrait-row1 w-full flex items-center justify-center">
+              <ClickWheelImacBackdrop
+                metrics={mobileLayout}
+                isMobilePortrait={true}
+                isPlaying={isPlaying}
+                isDocumentHidden={isDocumentHidden}
+                trackTitle={isStandby ? 'Standby' : track.title}
+                trackArtist={isStandby ? 'Spotify' : track.artist}
+                trackAlbum={isStandby ? 'Single' : track.album}
+                trackArtworkUrl={resolvedArtworkUrl || track.artworkUrl}
+                youtubeVideoId={track.youtubeVideoId}
+                youtubeCandidateIds={imacYoutubeCandidates}
+                tracks={tracks}
+                activeTrackId={track.id}
+                playlistName={playlistName}
+                onSelectTrack={onSelectTrack}
+                openApp={openImacApp}
+                onToggleApp={setOpenImacApp}
+                onOpenSettingsPane={() => setOpenImacApp((cur) => (cur === 'prefs' ? 'none' : 'prefs'))}
+                onCycleGeneration={handleCycleGeneration}
+                renderLibraryWindowContent={renderImacLibraryWindow}
+                renderVideoWindowContent={renderImacVideoWindow}
+                volume={volume}
+                onChangeVolume={onChangeVolume}
+                shuffleEnabled={shuffleEnabled}
+                onToggleShuffle={onToggleShuffle}
+                repeatOne={repeatOne}
+                onToggleRepeatOne={onToggleRepeatOne}
+                lowPowerMode={lowPowerMode}
+                onToggleLowPowerMode={onToggleLowPowerMode}
+                nightMode={nightMode}
+                onToggleNightMode={onToggleNightMode}
+                hideBoxArt={hideBoxArt}
+                onToggleHideBoxArt={onToggleHideBoxArt}
+                onToggleDeviceOnlyMode={onToggleDeviceOnlyMode}
+              />
+            </div>
 
-            {/* 2. Centered Aspect-Locked iPod Hardware Unit (Swipe Left/Right to Cycle Generations) */}
+            {/* Row 2 (Middle — Precision-Fitted iPod Stage + Flanking Left/Right Smart Tooltips + Vertical Swipe Up/Down) */}
             <div
               id="cw-mobile-lower-stage"
               data-no-drawer-swipe="true"
               onPointerDown={handleMobileStagePointerDown}
               onPointerUp={handleMobileStagePointerUp}
               onPointerCancel={handleMobileStagePointerCancel}
-              style={{ touchAction: 'pan-y' }}
-              className="relative w-full flex-1 min-h-0 flex items-center justify-center overflow-hidden"
+              onTouchStart={handleMobileStageTouchStart}
+              onTouchEnd={handleMobileStageTouchEnd}
+              style={{ touchAction: 'none' }}
+              className="ipod-mobile-portrait-row2 ipod-mobile-portrait-middle-row"
             >
-              {onToggleDeviceOnlyMode && (
-                <button
-                  id="cw-device-only-btn"
-                  type="button"
-                  aria-label="Enter Device-Only Pure Focus Mode"
-                  title="Device-Only Mode"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleDeviceOnlyMode();
-                  }}
-                  className="cw-dock-recessed-btn absolute top-1 right-1 z-30 h-[24px] px-2 rounded-full inline-flex items-center gap-1 text-[9px] font-semibold text-[#6E6E73] hover:text-[#1D1D1F] cursor-pointer"
-                >
-                  <Smartphone className="w-2.5 h-2.5 shrink-0" />
-                  <span>Focus</span>
-                </button>
-              )}
-              <div className="mx-auto flex items-center justify-center">
+              {renderSmartFlankingTooltips()}
+              <div className="mx-auto w-full h-full flex items-start justify-center">
                 {renderIpodHardwareUnit()}
               </div>
             </div>
 
-            {/* 3. Flush Single-Row Bottom Switcher (Generation Pills Left + Color Swatches Right) */}
+            {/* Row 3 (Bottom — Single-Row Menu Bar: Generation Pills Left + Color Swatches Right) */}
             <div
               id="cw-mobile-bottom-controls"
               data-testid="cw-mobile-bottom-controls"
@@ -3323,7 +3465,7 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
                 })}
               </div>
 
-              {/* Right Side (Same Row): Finish / 7 Nano Colorway Swatches */}
+              {/* Right Side (Same Row): 4 Classic Color Swatches (White, Silver, Dark Grey, Black & Red) OR 7 Nano Colorway Swatches */}
               {isNano ? (
                 <div
                   id="cw-nano-color-selector"
@@ -3356,7 +3498,7 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
                     );
                   })}
                 </div>
-              ) : generationSpec.supportsFinishToggle ? (
+              ) : (
                 <div
                   id="cw-dock-finish-ordered-row"
                   className="flex items-center gap-1 flex-nowrap shrink-0"
@@ -3364,13 +3506,18 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
                   <button
                     id="btn-cw-finish-official-white"
                     type="button"
+                    data-cw-finish-btn="official-white"
                     aria-label="Classic White finish"
                     title="White"
-                    data-active={gen3Finish === 'official-white' ? 'true' : 'false'}
+                    data-active={
+                      generationSpec.supportsFinishToggle && gen3Finish === 'official-white'
+                        ? 'true'
+                        : 'false'
+                    }
                     onClick={() => handleSelectFinish('official-white')}
                     style={{
                       boxShadow:
-                        gen3Finish === 'official-white'
+                        generationSpec.supportsFinishToggle && gen3Finish === 'official-white'
                           ? `0 0 0 1px #FFFFFF, 0 0 0 2px ${APPLE_AQUA_ACTIVE_BLUE_HEX}`
                           : undefined,
                     }}
@@ -3379,13 +3526,18 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
                   <button
                     id="btn-cw-finish-white"
                     type="button"
+                    data-cw-finish-btn="white"
                     aria-label="Classic Silver finish"
                     title="Silver"
-                    data-active={gen3Finish === 'white' ? 'true' : 'false'}
+                    data-active={
+                      generationSpec.supportsFinishToggle && gen3Finish === 'white'
+                        ? 'true'
+                        : 'false'
+                    }
                     onClick={() => handleSelectFinish('white')}
                     style={{
                       boxShadow:
-                        gen3Finish === 'white'
+                        generationSpec.supportsFinishToggle && gen3Finish === 'white'
                           ? `0 0 0 1px #FFFFFF, 0 0 0 2px ${APPLE_AQUA_ACTIVE_BLUE_HEX}`
                           : undefined,
                     }}
@@ -3394,23 +3546,46 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
                   <button
                     id="btn-cw-finish-black"
                     type="button"
+                    data-cw-finish-btn="black"
                     aria-label="Classic Dark Grey finish"
                     title="Dark Grey"
-                    data-active={gen3Finish === 'black' ? 'true' : 'false'}
+                    data-active={
+                      generationSpec.supportsFinishToggle && gen3Finish === 'black'
+                        ? 'true'
+                        : 'false'
+                    }
                     onClick={() => handleSelectFinish('black')}
                     style={{
                       boxShadow:
-                        gen3Finish === 'black'
+                        generationSpec.supportsFinishToggle && gen3Finish === 'black'
                           ? `0 0 0 1px #FFFFFF, 0 0 0 2px ${APPLE_AQUA_ACTIVE_BLUE_HEX}`
                           : undefined,
                     }}
                     className="w-[15px] h-[15px] rounded-full bg-[#33363E] border border-black/50 cursor-pointer shrink-0"
                   />
+                  <button
+                    id="btn-cw-finish-classic-black-red"
+                    type="button"
+                    data-cw-finish-btn="classic-black-red"
+                    aria-label="Classic Black and Red Special Edition finish"
+                    title="Black & Red Special Edition"
+                    data-active={
+                      generationSpec.supportsFinishToggle && gen3Finish === 'classic-black-red'
+                        ? 'true'
+                        : 'false'
+                    }
+                    onClick={() => handleSelectFinish('classic-black-red')}
+                    style={{
+                      boxShadow:
+                        generationSpec.supportsFinishToggle && gen3Finish === 'classic-black-red'
+                          ? `0 0 0 1px #FFFFFF, 0 0 0 2px ${APPLE_AQUA_ACTIVE_BLUE_HEX}`
+                          : undefined,
+                    }}
+                    className="w-[15px] h-[15px] rounded-full bg-[#141517] border border-black/80 flex items-center justify-center cursor-pointer shrink-0"
+                  >
+                    <span className="w-[8px] h-[8px] rounded-full border-[2px] border-[#C81822] bg-[#141517]" />
+                  </button>
                 </div>
-              ) : (
-                <span className="text-[8px] font-semibold text-[#6E6E73] px-1 shrink-0 whitespace-nowrap">
-                  {generationSpec.dockButtonLabel}
-                </span>
               )}
             </div>
           </div>
@@ -3443,7 +3618,8 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
                 isDocumentHidden={isDocumentHidden}
                 trackTitle={isStandby ? 'Standby' : track.title}
                 trackArtist={isStandby ? 'Spotify' : track.artist}
-                trackArtworkUrl={track.artworkUrl}
+                trackAlbum={isStandby ? 'Single' : track.album}
+                trackArtworkUrl={resolvedArtworkUrl || track.artworkUrl}
                 youtubeVideoId={track.youtubeVideoId}
                 youtubeCandidateIds={imacYoutubeCandidates}
                 tracks={tracks}
@@ -3515,13 +3691,18 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
             {/* RIGHT STAGE (`width: ~35%` of viewport): Active iPod + 14 Half-Size iPod-Shaped Playlist Cards */}
             <div
               id="cw-right-ipod-column"
+              data-no-drawer-swipe="true"
+              onPointerDown={handleMobileStagePointerDown}
+              onPointerUp={handleMobileStagePointerUp}
+              onPointerCancel={handleMobileStagePointerCancel}
+              onTouchStart={handleMobileStageTouchStart}
+              onTouchEnd={handleMobileStageTouchEnd}
               style={{
                 width: `${desktopLayout.rightStageWidthPx}px`,
-                perspective: '1200px',
-                transformStyle: 'preserve-3d',
               }}
               className="relative z-20 h-full pt-[20px] pb-3 pr-4 pl-1 flex items-center justify-center shrink-0 overflow-visible"
             >
+              {renderSmartFlankingTooltips()}
               {/* Active iPod Hardware Unit Centered Vertically & Horizontally (Strictly Uncovered at z-30) */}
               <div
                 id="cw-right-ipod-slot"
@@ -3535,10 +3716,11 @@ export const ClickWheelDeck: React.FC<ClickWheelDeckProps> = ({
               <div
                 id="cw-ambient-playlist-field"
                 aria-label="Orbiting Half-Size iPod-Shaped Playlist Cards"
-                aria-hidden={hideBoxArt ? 'true' : undefined}
+                aria-hidden={hideBoxArt || isStandby ? 'true' : undefined}
                 style={{
-                  opacity: hideBoxArt ? 0 : 1,
-                  transform: `scale(${hideBoxArt ? 0.94 : 1})`,
+                  zIndex: 10,
+                  opacity: hideBoxArt || isStandby ? 0 : 1,
+                  transform: `scale(${hideBoxArt || isStandby ? 0.94 : 1})`,
                   perspective: '1200px',
                   transformStyle: 'preserve-3d',
                   transition: prefersReducedMotion

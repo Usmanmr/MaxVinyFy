@@ -393,7 +393,14 @@ describe('Multi-Generation iPod Hardware, Dock Collar, 2011 iMac & Parallax Card
     assert.equal(FLOATING_PLAYLIST_CARD_TOTAL_COUNT, 14);
     assert.deepEqual(DOCK_RIGHT_UTILITY_BUTTON_IDS, ['lyrics', 'settings']);
     assert.equal(DOCK_SIDE_SLIT_HEIGHT_RATIO, 0.5);
-    assert.deepEqual(IMAC_DOCK_APP_IDS, ['finder', 'launchpad', 'youtube', 'spotify', 'prefs']);
+    assert.deepEqual(IMAC_DOCK_APP_IDS, [
+      'finder',
+      'launchpad',
+      'photos',
+      'youtube',
+      'spotify',
+      'prefs',
+    ]);
 
     const desk = computeIpodScaledDimensions('actual', 1440, 900, false, 'gen3', false);
     const fillDesk = computeIpodScaledDimensions('fill', 1440, 900, false, 'gen3', false);
@@ -436,7 +443,7 @@ describe('Multi-Generation iPod Hardware, Dock Collar, 2011 iMac & Parallax Card
     assert.ok(cablePose.rightEarPodY > 90, 'Right EarPod earpiece hangs downward in open space');
   });
 
-  it('supports slender 0.43:1 iPod Nano ratio, 7 iconic Nano colorways, [White, Silver, Grey] dock finish order, and 94% mobile iMac layout', async () => {
+  it('supports slender 0.43:1 iPod Nano ratio, 7 iconic Nano colorways, [White, Silver, Grey, Black/Red] dock finish order, vertical swipe model switching, and 94% mobile iMac layout', async () => {
     const {
       IPOD_NANO_ASPECT_RATIO,
       IPOD_NANO_7_COLORS,
@@ -445,11 +452,17 @@ describe('Multi-Generation iPod Hardware, Dock Collar, 2011 iMac & Parallax Card
       getNanoColorSpec,
       loadSavedNanoColor,
       saveNanoColor,
+      stepClickWheelGenerationByVerticalSwipe,
     } = await import('./clickWheelLogic');
 
     assert.equal(IPOD_NANO_ASPECT_RATIO, 0.43);
     assert.equal(IPOD_NANO_7_COLORS.length, 7);
-    assert.deepEqual(DOCK_COLORWAY_FINISH_OPTIONS, ['official-white', 'white', 'black']);
+    assert.deepEqual(DOCK_COLORWAY_FINISH_OPTIONS, [
+      'official-white',
+      'white',
+      'black',
+      'classic-black-red',
+    ]);
 
     assert.equal(normalizeNanoColor('blue'), 'blue');
     assert.equal(normalizeNanoColor('red'), 'red');
@@ -460,6 +473,28 @@ describe('Multi-Generation iPod Hardware, Dock Collar, 2011 iMac & Parallax Card
     assert.equal(loadSavedNanoColor(storage), 'blue');
     saveNanoColor('green', storage);
     assert.equal(loadSavedNanoColor(storage), 'green');
+
+    saveGen3Finish('classic-black-red', storage);
+    assert.equal(loadSavedGen3Finish(storage), 'classic-black-red');
+
+    assert.deepEqual(stepClickWheelGenerationByVerticalSwipe('gen1', -64, 10), {
+      nextGeneration: 'gen2',
+      direction: 'up',
+    });
+    assert.deepEqual(stepClickWheelGenerationByVerticalSwipe('gen2', -52, 5), {
+      nextGeneration: 'gen3',
+      direction: 'up',
+    });
+    assert.deepEqual(stepClickWheelGenerationByVerticalSwipe('gen3', -48, 0), {
+      nextGeneration: 'nano',
+      direction: 'up',
+    });
+    assert.deepEqual(stepClickWheelGenerationByVerticalSwipe('nano', 56, 8), {
+      nextGeneration: 'gen3',
+      direction: 'down',
+    });
+    assert.equal(stepClickWheelGenerationByVerticalSwipe('gen3', -25, 0), null);
+    assert.equal(stepClickWheelGenerationByVerticalSwipe('gen3', -45, 40), null);
 
     const deskNano = computeAsymmetricDesktopWorkspaceLayout(1440, 900, 'nano');
     assert.ok(Math.abs(deskNano.chassisAspectRatio - 0.43) <= 0.01);

@@ -1,84 +1,319 @@
-/* Aurora Deck Theme (Original Holographic Future: Void #06070C, Frosted Glass, Dual-Accent Light Rings) */
+/* Aurora Deck Theme — Blade Runner 2049 Hologram 3D Rebuild
+   Palette: Near-black navy #05060F base, electric cyan #00E5FF, hot magenta #FF2E88,
+   violet #7B5CFF, and amber-orange haze #FF9A3C as the warm accent. */
 
 [data-theme="aurora-deck"] {
   --font-display: 'Space Grotesk', system-ui, sans-serif;
   --font-sans: 'Space Grotesk', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-  --aurora-void: #06070c;
-  --aurora-glass: rgba(255, 255, 255, 0.06);
-  --aurora-border: rgba(255, 255, 255, 0.14);
-  --aurora-cyan: #4de1ff;
-  --aurora-violet: #9d7cff;
-  --aurora-warm: #ffb24d;
+  --aurora-void: #05060f;
+  --aurora-glass: rgba(8, 12, 28, 0.56);
+  --aurora-border: rgba(0, 229, 255, 0.24);
+  --aurora-cyan: #00e5ff;
+  --aurora-magenta: #ff2e88;
+  --aurora-violet: #7b5cff;
+  --aurora-warm: #ff9a3c;
   --aurora-text: #eaf2ff;
   --aurora-dim: #8e9ab8;
-  --aurora-accent-1: #4de1ff;
-  --aurora-accent-2: #9d7cff;
+  --aurora-accent-1: #00e5ff;
+  --aurora-accent-2: #ff2e88;
 }
 
-/* Holographic Frosted Glass Panel (capped <= 3 blurred surfaces across screen) */
+/* ============================================================================
+   Centered Page Architecture for Hologram Theme (Video on top, Console in
+   middle, Playlist below — Disc & Play/Pause on exact horizontal page center)
+   ============================================================================ */
+[data-theme="aurora-deck"].app-shell-viewport {
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  background:
+    radial-gradient(circle at 50% 24%, rgba(0, 229, 255, 0.11) 0%, rgba(123, 92, 255, 0.07) 34%, rgba(5, 6, 15, 0.98) 72%),
+    #05060f !important;
+}
+
+[data-theme="aurora-deck"] .main-deck-grid {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: auto auto auto !important;
+  width: 100% !important;
+  max-width: 980px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  gap: 0.65rem !important;
+  align-items: stretch !important;
+  justify-items: center !important;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+  padding-bottom: 1rem !important;
+}
+
+[data-theme="aurora-deck"] .deck-slot-tv {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  width: 100% !important;
+  max-width: 540px !important;
+  height: 175px !important;
+  min-height: 155px !important;
+  max-height: 195px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+[data-theme="aurora-deck"] .deck-slot-turntable {
+  grid-column: 1 !important;
+  grid-row: 2 !important;
+  width: 100% !important;
+  max-width: 980px !important;
+  height: auto !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  overflow: visible !important;
+}
+
+[data-theme="aurora-deck"] .deck-slot-playlist {
+  grid-column: 1 !important;
+  grid-row: 3 !important;
+  width: 100% !important;
+  max-width: 980px !important;
+  height: 250px !important;
+  min-height: 230px !important;
+  max-height: 280px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+/* Strictly cap backdrop-filter to at most 3 elements in aurora-deck:
+   1) #turntable-console-card (.aurora-glass-panel)
+   2) #aurora-transport-dock (.aurora-fluid-glass-dock)
+   3) #playlist-selector-trigger (.aurora-playlist-header-glass) */
+[data-theme="aurora-deck"] *:not(#turntable-console-card):not(#aurora-transport-dock):not(#playlist-selector-trigger) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* 1) Console Card Frosted Holographic Glass Surface */
 .aurora-glass-panel {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background:
+    linear-gradient(165deg, rgba(10, 15, 34, 0.78) 0%, rgba(5, 6, 15, 0.9) 55%, rgba(12, 10, 28, 0.84) 100%);
+  border: 1px solid rgba(0, 229, 255, 0.24);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 18px 46px rgba(0, 0, 0, 0.62);
+    inset 0 1px 0 rgba(0, 229, 255, 0.32),
+    inset 0 -1px 0 rgba(255, 46, 136, 0.22),
+    0 22px 54px rgba(0, 0, 0, 0.78),
+    0 0 38px rgba(0, 229, 255, 0.08);
 }
 
-/* Chromatic Aberration Hairline Edge for Holographic Cards & Floating Panel */
+/* Chromatic Aberration Hairline Edge for Holographic Cards */
 .aurora-chromatic-edge {
   box-shadow:
-    inset 0 1px 0 rgba(77, 225, 255, 0.28),
-    inset 0 -1px 0 rgba(255, 77, 157, 0.22),
-    inset 1px 0 0 rgba(157, 124, 255, 0.22),
-    inset -1px 0 0 rgba(77, 225, 255, 0.22),
-    0 14px 34px rgba(0, 0, 0, 0.58);
+    inset 0 1px 0 rgba(0, 229, 255, 0.36),
+    inset 0 -1px 0 rgba(255, 46, 136, 0.28),
+    inset 1px 0 0 rgba(123, 92, 255, 0.24),
+    inset -1px 0 0 rgba(255, 154, 60, 0.2),
+    0 18px 42px rgba(0, 0, 0, 0.74);
 }
 
-/* 30s Transform+Opacity Compositor Aurora Wash (cycles #7C4DFF -> #00E5FF -> #FF4D9D at 6% opacity) */
+/* 2) Fluid Liquid-Glass Transport Dock Capsule */
+@keyframes auroraCausticDrift {
+  0%, 100% {
+    transform: translate3d(-6%, -12%, 0) scale(1);
+    opacity: 0.72;
+  }
+  33% {
+    transform: translate3d(6%, 10%, 0) scale(1.06);
+    opacity: 0.92;
+  }
+  66% {
+    transform: translate3d(-3%, 8%, 0) scale(1.03);
+    opacity: 0.8;
+  }
+}
+
+.aurora-fluid-glass-dock {
+  background:
+    linear-gradient(180deg, rgba(16, 24, 52, 0.64) 0%, rgba(7, 10, 24, 0.82) 100%);
+  border: 1px solid rgba(0, 229, 255, 0.34);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.38),
+    inset 0 -1.5px 3px rgba(255, 46, 136, 0.26),
+    inset 0 0 22px rgba(0, 229, 255, 0.14),
+    0 14px 36px rgba(0, 0, 0, 0.72),
+    0 0 26px rgba(0, 229, 255, 0.14);
+}
+
+.aurora-caustic-layer {
+  background:
+    radial-gradient(ellipse at 20% 50%, rgba(0, 229, 255, 0.25) 0%, transparent 55%),
+    radial-gradient(ellipse at 52% 35%, rgba(255, 46, 136, 0.22) 0%, transparent 55%),
+    radial-gradient(ellipse at 82% 65%, rgba(255, 154, 60, 0.2) 0%, transparent 55%);
+  animation-name: auroraCausticDrift;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+.aurora-caustic-layer--playing {
+  animation-duration: 3.4s;
+}
+
+.aurora-caustic-layer--paused {
+  animation-duration: 14s;
+  opacity: 0.45;
+}
+
+/* Floating Glass Bead Buttons inside Transport Dock */
+.aurora-glass-bead {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      circle at var(--bead-spot-x, 50%) var(--bead-spot-y, 28%),
+      rgba(255, 255, 255, 0.26) 0%,
+      rgba(0, 229, 255, 0.12) 44%,
+      rgba(8, 13, 30, 0.72) 100%
+    );
+  border: 1px solid rgba(0, 229, 255, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    inset 0 -1px 2px rgba(255, 46, 136, 0.22),
+    0 4px 14px rgba(0, 0, 0, 0.52);
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms ease,
+    border-color 180ms ease;
+}
+
+.aurora-glass-bead:hover {
+  transform: translate3d(0, -1px, 0) scale(1.04);
+  border-color: rgba(0, 229, 255, 0.68);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    0 0 18px rgba(0, 229, 255, 0.36),
+    0 6px 16px rgba(0, 0, 0, 0.6);
+}
+
+.aurora-glass-bead:active,
+.aurora-glass-bead--active {
+  border-color: rgba(255, 46, 136, 0.78);
+  background:
+    radial-gradient(
+      circle at var(--bead-spot-x, 50%) var(--bead-spot-y, 35%),
+      rgba(0, 229, 255, 0.34) 0%,
+      rgba(255, 46, 136, 0.24) 55%,
+      rgba(10, 14, 34, 0.85) 100%
+    );
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    inset 0 0 14px rgba(0, 229, 255, 0.38),
+    0 0 22px rgba(255, 46, 136, 0.42),
+    0 0 14px rgba(0, 229, 255, 0.35);
+}
+
+.aurora-glass-bead--hero {
+  border-width: 1.5px;
+  border-color: rgba(0, 229, 255, 0.65);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.55),
+    inset 0 0 16px rgba(0, 229, 255, 0.26),
+    0 0 24px rgba(0, 229, 255, 0.32),
+    0 8px 20px rgba(0, 0, 0, 0.68);
+}
+
+/* Static Glass Material for Lyric Field, Seek Bar & Title Strip (No extra backdrop-filter) */
+.aurora-static-glass-strip {
+  background:
+    linear-gradient(180deg, rgba(13, 20, 44, 0.74) 0%, rgba(6, 9, 22, 0.88) 100%);
+  border: 1px solid rgba(0, 229, 255, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(255, 46, 136, 0.16),
+    0 8px 22px rgba(0, 0, 0, 0.52);
+}
+
+/* 3) Playlist Header Glass & Panel Shell */
+.aurora-playlist-panel-shell {
+  background:
+    linear-gradient(180deg, rgba(9, 13, 29, 0.86) 0%, rgba(5, 6, 15, 0.95) 100%);
+  border: 1px solid rgba(0, 229, 255, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(0, 229, 255, 0.28),
+    inset 0 -1px 0 rgba(255, 46, 136, 0.18),
+    0 18px 44px rgba(0, 0, 0, 0.74);
+}
+
+.aurora-playlist-header-glass {
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+/* Active Playlist Globe Beat Pulse & Rotating Neon Ring */
+@keyframes auroraGlobeBeatPulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.045);
+  }
+}
+
+.aurora-globe-beat-pulse {
+  animation: auroraGlobeBeatPulse 520ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.aurora-globe-active-ring {
+  animation: auroraOrbitDotSpin 3.2s linear infinite;
+}
+
+/* 30s Transform+Opacity Compositor Aurora Wash (cycles #00E5FF -> #FF2E88 -> #FF9A3C) */
 @keyframes auroraWashLayerA {
   0%, 100% {
-    opacity: 0.06;
+    opacity: 0.08;
     transform: translate3d(-4%, -2%, 0) scale(1);
   }
   33% {
-    opacity: 0.015;
+    opacity: 0.02;
     transform: translate3d(5%, 3%, 0) scale(1.06);
   }
   66% {
-    opacity: 0.03;
+    opacity: 0.04;
     transform: translate3d(2%, -4%, 0) scale(1.03);
   }
 }
 
 @keyframes auroraWashLayerB {
   0%, 100% {
-    opacity: 0.015;
+    opacity: 0.02;
     transform: translate3d(4%, 3%, 0) scale(1.05);
   }
   33% {
-    opacity: 0.06;
+    opacity: 0.08;
     transform: translate3d(-3%, 1%, 0) scale(1);
   }
   66% {
-    opacity: 0.02;
+    opacity: 0.03;
     transform: translate3d(-5%, 4%, 0) scale(1.04);
   }
 }
 
 @keyframes auroraWashLayerC {
   0%, 100% {
-    opacity: 0.02;
+    opacity: 0.03;
     transform: translate3d(2%, 4%, 0) scale(1.04);
   }
   33% {
-    opacity: 0.015;
+    opacity: 0.02;
     transform: translate3d(-4%, -2%, 0) scale(1.02);
   }
   66% {
-    opacity: 0.06;
+    opacity: 0.07;
     transform: translate3d(3%, -3%, 0) scale(1);
   }
 }
@@ -274,6 +509,9 @@
 [data-theme="aurora-deck"] [data-aurora-active="false"] .aurora-title-shimmer-beam,
 [data-theme="aurora-deck"] [data-aurora-active="false"] .aurora-orbit-ring,
 [data-theme="aurora-deck"] [data-aurora-active="false"] .aurora-clock-colon-pulse,
+[data-theme="aurora-deck"] [data-aurora-active="false"] .aurora-caustic-layer,
+[data-theme="aurora-deck"] [data-aurora-active="false"] .aurora-globe-beat-pulse,
+[data-theme="aurora-deck"] [data-aurora-active="false"] .aurora-globe-active-ring,
 [data-theme="aurora-deck"] [data-aurora-active="false"].aurora-wash-layer-a,
 [data-theme="aurora-deck"] [data-aurora-active="false"].aurora-wash-layer-b,
 [data-theme="aurora-deck"] [data-aurora-active="false"].aurora-wash-layer-c,
@@ -295,6 +533,9 @@
   [data-theme="aurora-deck"] .aurora-clock-colon-pulse,
   [data-theme="aurora-deck"] .aurora-word-reveal,
   [data-theme="aurora-deck"] .aurora-dropdown-sheet,
+  [data-theme="aurora-deck"] .aurora-caustic-layer,
+  [data-theme="aurora-deck"] .aurora-globe-beat-pulse,
+  [data-theme="aurora-deck"] .aurora-globe-active-ring,
   [data-theme="aurora-deck"] .aurora-holo-grid-floor::before {
     animation: none !important;
     transition: none !important;
@@ -310,6 +551,9 @@
 [data-theme="aurora-deck"][data-low-power="true"] .aurora-title-shimmer-beam,
 [data-theme="aurora-deck"][data-low-power="true"] .aurora-orbit-ring,
 [data-theme="aurora-deck"][data-low-power="true"] .aurora-clock-colon-pulse,
+[data-theme="aurora-deck"][data-low-power="true"] .aurora-caustic-layer,
+[data-theme="aurora-deck"][data-low-power="true"] .aurora-globe-beat-pulse,
+[data-theme="aurora-deck"][data-low-power="true"] .aurora-globe-active-ring,
 [data-theme="aurora-deck"][data-low-power="true"] .aurora-holo-grid-floor::before,
 [data-theme="aurora-deck"][data-battery-saver="true"] .aurora-wash-layer-a,
 [data-theme="aurora-deck"][data-battery-saver="true"] .aurora-wash-layer-b,
@@ -320,17 +564,21 @@
 [data-theme="aurora-deck"][data-battery-saver="true"] .aurora-title-shimmer-beam,
 [data-theme="aurora-deck"][data-battery-saver="true"] .aurora-orbit-ring,
 [data-theme="aurora-deck"][data-battery-saver="true"] .aurora-clock-colon-pulse,
+[data-theme="aurora-deck"][data-battery-saver="true"] .aurora-caustic-layer,
+[data-theme="aurora-deck"][data-battery-saver="true"] .aurora-globe-beat-pulse,
+[data-theme="aurora-deck"][data-battery-saver="true"] .aurora-globe-active-ring,
 [data-theme="aurora-deck"][data-battery-saver="true"] .aurora-holo-grid-floor::before {
   animation: none !important;
 }
 
 [data-theme="aurora-deck"][data-battery-saver="true"] .aurora-glass-panel,
-[data-theme="aurora-deck"][data-battery-saver="true"] #aurora-transport-dock {
+[data-theme="aurora-deck"][data-battery-saver="true"] #aurora-transport-dock,
+[data-theme="aurora-deck"][data-battery-saver="true"] #playlist-selector-trigger {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
 
-/* 3D Perspective Holographic Grid Stage Floor (GPU compositor translate3d on ::before instead of background-position) */
+/* 3D Perspective Holographic Grid Stage Floor (Fallback when WebGL is disabled) */
 @keyframes auroraGridScroll {
   0% {
     transform: translate3d(0, 0, 0);
@@ -353,8 +601,8 @@
   position: absolute;
   inset: -28px;
   background-image:
-    linear-gradient(to bottom, rgba(77, 225, 255, 0.28) 1px, transparent 1px),
-    linear-gradient(to right, rgba(157, 124, 255, 0.24) 1px, transparent 1px);
+    linear-gradient(to bottom, rgba(0, 229, 255, 0.28) 1px, transparent 1px),
+    linear-gradient(to right, rgba(255, 46, 136, 0.24) 1px, transparent 1px);
   background-size: 28px 28px;
   will-change: transform;
   animation: auroraGridScroll 3.6s linear infinite;
@@ -381,7 +629,7 @@
   animation-play-state: paused !important;
 }
 
-/* Custom Dark Glass Scrollbar for Aurora Playlist */
+/* Custom Dark Glass Scrollbar for Aurora Playlist Globes Tank */
 [data-theme="aurora-deck"] #playlist-tracks-scroll::-webkit-scrollbar {
   width: 4px;
 }
@@ -391,6 +639,6 @@
 }
 
 [data-theme="aurora-deck"] #playlist-tracks-scroll::-webkit-scrollbar-thumb {
-  background: rgba(77, 225, 255, 0.25);
+  background: rgba(0, 229, 255, 0.28);
   border-radius: 9999px;
 }

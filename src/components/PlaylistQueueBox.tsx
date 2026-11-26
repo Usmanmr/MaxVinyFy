@@ -23,6 +23,7 @@ import {
 import {
   getCassetteSpineStripeColor,
   splitPlaylistIntoOrganizerColumns,
+  splitPlaylistIntoEvenOddColumns,
 } from '../utils/cassetteDeckLogic';
 import { useCassetteSpinePalette } from '../utils/cassetteSpineColor';
 import { useCdSpinePalette } from '../utils/cdSpineColor';
@@ -34,6 +35,7 @@ import {
 import { auroraHexToRgba, AURORA_PALETTE } from '../utils/auroraLogic';
 import { retroAudio } from '../utils/retroAudioEngine';
 import { BrandHeader } from './BrandHeader';
+import { AuroraPlaylistGlobesTank } from './aurora/AuroraPlaylistGlobesTank';
 
 /**
  * Shared Screwed-in Brushed-Metal Label Plate for Playlist Hardware Push-Buttons (Matching Turntable Controls).
@@ -153,8 +155,16 @@ const PlaylistHardwarePushButton = React.memo<{
                 : isAuroraTheme || isStreamlineTheme
                   ? 'h-[40px] px-3 rounded-[10px] text-[11px]'
                   : 'h-[40px] sm:h-[44px] px-3 rounded-[8px] text-[11px]'
-          } border border-[#199e48] bg-[#1DB954] hover:bg-[#1ed760] text-white font-sans font-bold tracking-tight flex items-center justify-center gap-1.5 shadow-[0_2px_6px_rgba(29,185,84,0.32)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0 ${
-            isBlinking ? 'spotify-connect-blink ring-2 ring-[#1ed760]' : ''
+          } ${
+            isAuroraTheme
+              ? 'border border-[#00E5FF]/55 bg-[#00E5FF]/14 hover:bg-[#00E5FF]/24 text-[#EAF2FF] shadow-[0_0_16px_rgba(0,229,255,0.28),inset_0_1px_0_rgba(255,255,255,0.28)]'
+              : 'border border-[#199e48] bg-[#1DB954] hover:bg-[#1ed760] text-white shadow-[0_2px_6px_rgba(29,185,84,0.32)]'
+          } font-sans font-bold tracking-tight flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0 ${
+            isBlinking
+              ? isAuroraTheme
+                ? 'spotify-connect-blink ring-2 ring-[#00E5FF]'
+                : 'spotify-connect-blink ring-2 ring-[#1ed760]'
+              : ''
           }`}
         >
           <span className="flex items-center justify-center shrink-0">{children}</span>
@@ -409,7 +419,8 @@ const PlaylistTrackRow = React.memo<{
 
     const spinePalette = useCassetteSpinePalette(
       isCassetteTheme && !artState.isPlaceholder ? artState.activeUrl : '',
-      isCassetteTheme
+      isCassetteTheme,
+      item.id || item.title
     );
     const cdSpinePalette = useCdSpinePalette(
       isCdHifiTheme && !artState.isPlaceholder ? artState.activeUrl : '',
@@ -489,7 +500,7 @@ const PlaylistTrackRow = React.memo<{
       return (
         <div
           data-cas-track-slot="matte-charcoal"
-          className="relative shrink-0 rounded-[2.5px] bg-[#18191B] p-[2px] border border-[#3A3E42] shadow-[inset_0_2px_4px_rgba(0,0,0,0.92),0_1px_0_rgba(255,255,255,0.25)] overflow-hidden"
+          className="relative shrink-0 h-[46px] min-h-[46px] max-h-[46px] rounded-[2.5px] bg-[#18191B] p-[2px] border border-[#3A3E42] shadow-[inset_0_2px_4px_rgba(0,0,0,0.92),0_1px_0_rgba(255,255,255,0.25)] overflow-hidden box-border"
         >
           {/* Hidden/Preload image to drive real artwork resolution & failure retries cleanly */}
           {!artState.isPlaceholder && artState.activeUrl && (
@@ -521,23 +532,23 @@ const PlaylistTrackRow = React.memo<{
               onSelectTrack(item.id);
             }}
             aria-current={isCurrent ? 'true' : undefined}
-            aria-label={`Play ${item.title} by ${item.artist}`}
+            aria-label={`Play ${item.title}`}
             style={{
               borderColor: isCurrent ? '#E61919' : '#686C70',
               boxShadow: isCurrent
                 ? '0 4px 10px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.9)'
                 : '0 1.5px 3px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.78)',
             }}
-            className={`group/cas relative w-full min-h-[42px] rounded-[2px] border px-1.5 py-1 flex items-center justify-between gap-1.5 text-left transition-transform duration-150 cursor-pointer bg-gradient-to-b from-[#E6E8EA] via-[#D0D3D6] to-[#AEB2B8] text-[#141516] ${
+            className={`group/cas relative w-full h-full min-h-0 rounded-[2px] border px-1.5 py-0.5 flex items-center justify-between gap-1.5 text-left transition-transform duration-150 cursor-pointer bg-gradient-to-b from-[#E6E8EA] via-[#D0D3D6] to-[#AEB2B8] text-[#141516] ${
               isCurrent
-                ? 'translate-x-[8px] z-10'
-                : 'translate-x-0 hover:translate-x-[4px]'
+                ? 'translate-x-[5px] z-10'
+                : 'translate-x-0 hover:translate-x-[3px]'
             }`}
           >
-            {/* Recessed Mechanical Active-Track Latch & LED Indicator Well */}
+            {/* Recessed Mechanical Active-Track Latch & Dominant Album-Art Color Spine Indicator */}
             <div
               data-cas-mechanical-indicator={isCurrent ? 'active' : 'idle'}
-              className="relative z-10 w-[12px] h-[28px] rounded-[1.5px] bg-[#18191B] border border-[#565A62] shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.92)] flex flex-col items-center justify-between py-1 shrink-0"
+              className="relative z-10 w-[11px] h-[28px] rounded-[1.5px] bg-[#18191B] border border-[#565A62] shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.92)] flex flex-col items-center justify-between py-1 shrink-0"
             >
               <span
                 aria-hidden="true"
@@ -545,40 +556,28 @@ const PlaylistTrackRow = React.memo<{
                   backgroundColor: isCurrent ? '#E61919' : '#3A1212',
                   boxShadow: isCurrent ? '0 0 5px rgba(230, 25, 25, 0.95)' : 'none',
                 }}
-                className="w-[5px] h-[5px] rounded-full border border-black/80"
+                className="w-[4.5px] h-[4.5px] rounded-full border border-black/80"
               />
               <span
                 aria-hidden="true"
                 style={{ backgroundColor: spinePalette.baseHex }}
-                className="w-[6px] h-[10px] rounded-[0.5px] border border-white/40"
+                className="w-[6px] h-[11px] rounded-[0.5px] border border-white/40 transition-colors duration-300"
               />
             </div>
 
-            {/* Physical Cassette Spine Paper-Label Track Title Header & Brushed Silver Artist Sub-Strip */}
-            <div className="relative z-10 min-w-0 flex-1 flex flex-col justify-center rounded-[1.5px] border border-[#8C9094] bg-gradient-to-b from-[#F4F6F8] via-[#E6E8EA] to-[#CFD3D6] px-1.5 py-[2px] shadow-inner">
-              <div className="flex items-center gap-1 min-w-0 border-b border-[#B8BCC0] pb-[1px]">
-                <span className="px-1 py-[0.5px] rounded-[1px] bg-[#18191B] text-[#F4F6F8] cas-technical-num text-[7.5px] font-extrabold shrink-0">
-                  A{String(trackIndex + 1).padStart(2, '0')}
-                </span>
-                <p
-                  data-cas-handwritten="true"
-                  className="cas-condensed-label font-extrabold text-[11px] sm:text-[11.5px] text-[#141516] leading-tight truncate tracking-tight"
-                >
-                  {item.title}
-                </p>
-              </div>
-              <div className="flex items-center justify-between gap-1 pt-[1px]">
-                <p className="cas-condensed-label text-[8.5px] font-bold text-[#3A3E42] leading-tight truncate">
-                  {item.artist}
-                </p>
-                <span
-                  className={`cas-technical-num text-[9px] font-extrabold tabular-nums shrink-0 ${
-                    isCurrent ? 'text-[#E61919]' : 'text-[#141516]'
-                  }`}
-                >
-                  {formatDuration(item.durationSec)}
-                </span>
-              </div>
+            {/* Physical Cassette Spine Single-Line Paper Label Plate — Song Title ONLY */}
+            <div className="relative z-10 min-w-0 flex-1 h-[30px] flex items-center rounded-[1.5px] border border-[#8C9094] bg-gradient-to-b from-[#F4F6F8] via-[#E6E8EA] to-[#CFD3D6] px-2 shadow-inner overflow-hidden">
+              <span
+                aria-hidden="true"
+                style={{ backgroundColor: spinePalette.baseHex }}
+                className="w-[3px] h-[18px] rounded-[1px] mr-1.5 shrink-0 transition-colors duration-300"
+              />
+              <p
+                data-cas-handwritten="true"
+                className="cas-condensed-label font-extrabold text-[11px] sm:text-[11.5px] text-[#141516] leading-none truncate tracking-tight w-full"
+              >
+                {item.title}
+              </p>
             </div>
           </button>
         </div>
@@ -1038,6 +1037,11 @@ export const PlaylistQueueBox = React.memo<PlaylistQueueBoxProps>(
       [isCassetteTheme, activePlaylist.tracks]
     );
 
+    const cassetteMobileEvenOddColumns = useMemo(
+      () => (isCassetteTheme ? splitPlaylistIntoEvenOddColumns(activePlaylist.tracks) : null),
+      [isCassetteTheme, activePlaylist.tracks]
+    );
+
     // 2.2 Interactive 3D Rotating Vertical CD Tower Rack State (360° Y-Axis Rotation + Magnetic Slot Snapping)
     const [cdTowerRotationDeg, setCdTowerRotationDeg] = useState<number>(0);
     const [cdTowerHoveredSlot, setCdTowerHoveredSlot] = useState<number | null>(null);
@@ -1076,7 +1080,7 @@ export const PlaylistQueueBox = React.memo<PlaylistQueueBoxProps>(
           aria-label={isCdHifiTheme ? '3D Rotating Vertical CD Jewel Case Tower Rack' : 'Spotify Playlist Queue'}
           className={`${
             isAuroraTheme
-              ? 'aurora-glass-panel rounded-[18px] p-3 sm:p-3.5 text-[#EAF2FF]'
+              ? 'aurora-playlist-panel-shell rounded-[18px] p-3 sm:p-3.5 text-[#EAF2FF]'
               : isStreamlineTheme
               ? 'sl-card walnut-furniture-cabinet p-3 sm:p-3.5'
               : isCdHifiTheme
@@ -1256,7 +1260,7 @@ export const PlaylistQueueBox = React.memo<PlaylistQueueBoxProps>(
                 isDesktop98Theme
                   ? ''
                   : isAuroraTheme
-                    ? 'rounded-[12px] bg-white/[0.06] hover:bg-white/[0.10] border border-white/[0.14] backdrop-blur-md transition-colors'
+                    ? 'aurora-playlist-header-glass rounded-[12px] bg-[#0B0E1D]/72 hover:bg-[#10162C]/85 border border-[#00E5FF]/32 transition-colors'
                     : isStreamlineTheme
                     ? 'rounded-[12px] bg-[#1D232B]/75 hover:bg-[#1D232B] border border-white/[0.08] transition-colors'
                     : isCdHifiTheme
@@ -2051,7 +2055,7 @@ export const PlaylistQueueBox = React.memo<PlaylistQueueBoxProps>(
                 </div>
 
                 <span className="cas-condensed-label text-[7.5px] font-extrabold tracking-[0.14em] text-[#141516] truncate">
-                  WTB-732 TAPE RACK · C-90 CHROME
+                  WTB-732 TAPE RACK
                 </span>
 
                 {/* Right Dual L/R Rack Peak Indicator Meters */}
@@ -2074,35 +2078,66 @@ export const PlaylistQueueBox = React.memo<PlaylistQueueBoxProps>(
               </div>
             )}
 
-            {viewportLayout === 'mobile-portrait' ? (
+            {viewportLayout === 'mobile-portrait' && cassetteMobileEvenOddColumns ? (
               <div
                 id="playlist-tracks-scroll"
                 ref={tracksScrollRef}
                 data-cas-rack-layout="mobile-portrait-2col"
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-                  gap: '10px',
-                  alignContent: 'start',
-                  paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)',
-                }}
-                className="cas-rack-slats relative flex-1 overflow-y-visible overflow-x-hidden min-h-0 p-2 rounded-[3px] border border-[#45484E]"
+                className="cassette-mobile-rack cas-rack-slats relative w-full rounded-[3px]"
               >
-                {activePlaylist.tracks.map((item, idx) => (
-                  <PlaylistTrackRow
-                    key={`${item.id}-${idx}`}
-                    item={item}
-                    trackIndex={idx}
-                    isCurrent={item.id === activeTrackId}
-                    lowPowerMode={lowPowerMode}
-                    activeThemeId={activeThemeId}
-                    auroraAccentHex={auroraAccentHex}
-                    parentPlaylistCoverUrl={parentPlaylistCoverUrl}
-                    activeRowRef={activeRowRef}
-                    onSelectTrack={onSelectTrack}
-                    onResolvedPerTrackArtwork={onResolvedPerTrackArtwork}
+                <div
+                  id="cas-mobile-rack-col-left"
+                  data-cas-scroll-col="true"
+                  className="cassette-rack-column"
+                >
+                  {cassetteMobileEvenOddColumns.leftColumn.map(({ item, trackIndex }) => (
+                    <PlaylistTrackRow
+                      key={`${item.id}-${trackIndex}`}
+                      item={item}
+                      trackIndex={trackIndex}
+                      isCurrent={item.id === activeTrackId}
+                      lowPowerMode={lowPowerMode}
+                      activeThemeId={activeThemeId}
+                      auroraAccentHex={auroraAccentHex}
+                      parentPlaylistCoverUrl={parentPlaylistCoverUrl}
+                      activeRowRef={activeRowRef}
+                      onSelectTrack={onSelectTrack}
+                      onResolvedPerTrackArtwork={onResolvedPerTrackArtwork}
+                    />
+                  ))}
+                  <div
+                    aria-hidden="true"
+                    data-cas-column-scroll-runway="true"
+                    className="shrink-0 h-[156px] pointer-events-none"
                   />
-                ))}
+                </div>
+
+                <div
+                  id="cas-mobile-rack-col-right"
+                  data-cas-scroll-col="true"
+                  className="cassette-rack-column"
+                >
+                  {cassetteMobileEvenOddColumns.rightColumn.map(({ item, trackIndex }) => (
+                    <PlaylistTrackRow
+                      key={`${item.id}-${trackIndex}`}
+                      item={item}
+                      trackIndex={trackIndex}
+                      isCurrent={item.id === activeTrackId}
+                      lowPowerMode={lowPowerMode}
+                      activeThemeId={activeThemeId}
+                      auroraAccentHex={auroraAccentHex}
+                      parentPlaylistCoverUrl={parentPlaylistCoverUrl}
+                      activeRowRef={activeRowRef}
+                      onSelectTrack={onSelectTrack}
+                      onResolvedPerTrackArtwork={onResolvedPerTrackArtwork}
+                    />
+                  ))}
+                  <div
+                    aria-hidden="true"
+                    data-cas-column-scroll-runway="true"
+                    className="shrink-0 h-[156px] pointer-events-none"
+                  />
+                </div>
               </div>
             ) : viewportLayout === 'mobile-landscape' ? (
               <div
@@ -2348,6 +2383,19 @@ export const PlaylistQueueBox = React.memo<PlaylistQueueBoxProps>(
               </span>
             </div>
           </div>
+        ) : isAuroraTheme && hasTracks ? (
+          <AuroraPlaylistGlobesTank
+            playlistId={activePlaylist.id}
+            tracks={activePlaylist.tracks}
+            activeTrackId={activeTrackId}
+            isPlaying={isPlaying}
+            lowPowerMode={lowPowerMode}
+            prefersReducedMotion={prefersReducedMotion}
+            parentPlaylistCoverUrl={parentPlaylistCoverUrl}
+            scrollContainerRef={tracksScrollRef}
+            onSelectTrack={onSelectTrack}
+            onResolvedPerTrackArtwork={onResolvedPerTrackArtwork}
+          />
         ) : hasTracks ? (
           <div
             id="playlist-tracks-scroll"

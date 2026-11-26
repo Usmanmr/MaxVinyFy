@@ -23,6 +23,7 @@ import {
   AURORA_PALETTE,
   AURORA_TRACK_CHANGE_TIMELINE_MS,
   AURORA_TIME_SHEAR_MS,
+  BLADE_RUNNER_HOLO_PALETTE,
   auroraHexToRgba,
   extractTwoAuroraAccentsFromRgbSamples,
   generateAuroraDiscRings,
@@ -33,11 +34,10 @@ import {
   getAuroraTrackChangePhase,
   computeAuroraBeamBend,
   computeAuroraColumnDragValue,
-  computePixelDancerBeatState,
+  computeAuroraOrbitTrackOrbs,
   type AuroraDualAccents,
   type AuroraParticle,
   type AuroraTrackChangePhase,
-  type AuroraPixelDancerPose,
 } from '../utils/auroraLogic';
 import { playbackClockStore, usePlaybackSecond } from '../utils/playbackStore';
 import { sharedAnimationClock } from '../utils/animationClock';
@@ -48,6 +48,8 @@ import { retroAudio } from '../utils/retroAudioEngine';
 import { SyncedLyricsPanel } from './SyncedLyricsPanel';
 import auroraDeckCss from '../themes/auroraDeck.css?inline';
 import type { TurntableDeckProps } from '../types/deckProps';
+
+const LazyAuroraHoloScene3D = React.lazy(() => import('./aurora/AuroraHoloScene3D'));
 
 export interface AuroraDeckProps extends TurntableDeckProps {
   auroraAccents?: AuroraDualAccents;
@@ -62,119 +64,18 @@ function getSafeClockSnapshot(): { timeText: string; dateText: string } {
   };
 }
 
-function drawPixelDancerCanvas(
-  ctx: CanvasRenderingContext2D,
-  pose: AuroraPixelDancerPose,
-  primaryHex: string,
-  secondaryHex: string
-): void {
-  ctx.clearRect(0, 0, 16, 20);
-
-  // Hologram Pedestal Ring Under Dancer Feet
-  ctx.globalAlpha = 0.75;
-  ctx.fillStyle = primaryHex;
-  ctx.fillRect(2, 18, 12, 1);
-  ctx.globalAlpha = 0.55;
-  ctx.fillStyle = secondaryHex;
-  ctx.fillRect(4, 19, 8, 1);
-  ctx.globalAlpha = 1;
-
-  // Neon Headphones & Visor Head
-  ctx.fillStyle = secondaryHex;
-  ctx.fillRect(5, 1, 6, 1);
-  ctx.fillRect(4, 2, 1, 3);
-  ctx.fillRect(11, 2, 1, 3);
-  ctx.fillStyle = '#101524';
-  ctx.fillRect(5, 2, 6, 4);
-
-  // Glowing Cyber Visor
-  ctx.fillStyle = primaryHex;
-  ctx.fillRect(5, 3, 5, 2);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fillRect(6, 3, 2, 1);
-
-  // Neon Cyber Jacket Torso + Equalizer Core
-  ctx.fillStyle = secondaryHex;
-  ctx.fillRect(5, 6, 6, 6);
-  ctx.fillStyle = '#0B1020';
-  ctx.fillRect(6, 7, 4, 4);
-  ctx.fillStyle = primaryHex;
-  ctx.fillRect(7, 8, 2, pose === 'beat-bop' ? 3 : 2);
-
-  // Left Arm (Reaches toward Floating Album Cover)
-  if (pose === 'art-highfive' || pose === 'spin-groove') {
-    ctx.fillStyle = primaryHex;
-    ctx.fillRect(1, 5, 4, 2);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 4, 2, 2);
-  } else if (pose === 'neon-wave') {
-    ctx.fillStyle = primaryHex;
-    ctx.fillRect(2, 6, 3, 2);
-    ctx.fillStyle = '#EAF2FF';
-    ctx.fillRect(2, 8, 2, 2);
-  } else {
-    ctx.fillStyle = primaryHex;
-    ctx.fillRect(3, 7, 2, 3);
-    ctx.fillStyle = '#EAF2FF';
-    ctx.fillRect(2, 9, 2, 2);
-  }
-
-  // Right Arm (Waves to the Beat)
-  if (pose === 'neon-wave' || pose === 'spin-groove') {
-    ctx.fillStyle = primaryHex;
-    ctx.fillRect(11, 5, 3, 2);
-    ctx.fillStyle = '#EAF2FF';
-    ctx.fillRect(13, 3, 2, 2);
-  } else if (pose === 'beat-bop') {
-    ctx.fillStyle = primaryHex;
-    ctx.fillRect(11, 8, 3, 2);
-    ctx.fillStyle = '#EAF2FF';
-    ctx.fillRect(13, 10, 2, 2);
-  } else {
-    ctx.fillStyle = primaryHex;
-    ctx.fillRect(11, 7, 2, 3);
-    ctx.fillStyle = '#EAF2FF';
-    ctx.fillRect(12, 9, 2, 2);
-  }
-
-  // Articulated Pixel Legs & Neon High-Top Kicks
-  if (pose === 'neon-wave') {
-    ctx.fillStyle = primaryHex;
-    ctx.fillRect(4, 12, 2, 4);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(3, 16, 3, 2);
-    ctx.fillStyle = secondaryHex;
-    ctx.fillRect(9, 12, 2, 5);
-    ctx.fillStyle = primaryHex;
-    ctx.fillRect(9, 17, 3, 1);
-  } else if (pose === 'spin-groove' || pose === 'art-highfive') {
-    ctx.fillStyle = secondaryHex;
-    ctx.fillRect(5, 12, 2, 5);
-    ctx.fillStyle = primaryHex;
-    ctx.fillRect(4, 17, 3, 1);
-    ctx.fillStyle = primaryHex;
-    ctx.fillRect(10, 12, 2, 4);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(10, 16, 3, 2);
-  } else if (pose === 'beat-bop') {
-    ctx.fillStyle = primaryHex;
-    ctx.fillRect(4, 12, 3, 3);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(3, 15, 3, 2);
-    ctx.fillStyle = primaryHex;
-    ctx.fillRect(9, 12, 3, 3);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(10, 15, 3, 2);
-  } else {
-    ctx.fillStyle = primaryHex;
-    ctx.fillRect(5, 12, 2, 5);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(4, 17, 3, 1);
-    ctx.fillStyle = primaryHex;
-    ctx.fillRect(9, 12, 2, 5);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(9, 17, 3, 1);
-  }
+/**
+ * Updates CSS custom properties (--bead-x, --bead-y) on a liquid-glass bead button
+ * directly via DOM style without triggering React state updates.
+ */
+function handleGlassBeadPointerMove(e: React.PointerEvent<HTMLButtonElement>) {
+  const el = e.currentTarget;
+  const rect = el.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+  const xPct = (((e.clientX - rect.left) / rect.width) * 100).toFixed(1);
+  const yPct = (((e.clientY - rect.top) / rect.height) * 100).toFixed(1);
+  el.style.setProperty('--bead-x', `${xPct}%`);
+  el.style.setProperty('--bead-y', `${yPct}%`);
 }
 
 const AuroraSeekRow = React.memo<{
@@ -215,7 +116,7 @@ const AuroraSeekRow = React.memo<{
   };
 
   return (
-    <div className="relative z-20 flex items-center gap-2.5 shrink-0">
+    <div className="aurora-static-glass-strip relative z-20 flex items-center gap-2.5 px-3 py-1.5 rounded-full shrink-0">
       <span
         id="console-elapsed-time"
         className="font-mono font-extralight text-[11px] text-[#EAF2FF] tabular-nums w-10 text-right shrink-0"
@@ -259,12 +160,12 @@ const AuroraSeekRow = React.memo<{
             onSeek(Math.max(0, clampedSec - 5));
           }
         }}
-        className="relative flex-1 h-6 flex items-center cursor-pointer touch-none"
+        className="relative flex-1 h-5 flex items-center cursor-pointer touch-none"
       >
         <div
           aria-hidden="true"
           style={{
-            backgroundImage: `radial-gradient(circle, rgba(142, 154, 184, 0.55) 1.2px, transparent 1.2px)`,
+            backgroundImage: `radial-gradient(circle, rgba(0, 229, 255, 0.52) 1.2px, transparent 1.2px)`,
             backgroundSize: '8px 4px',
             backgroundRepeat: 'repeat-x',
             backgroundPosition: 'center',
@@ -277,8 +178,8 @@ const AuroraSeekRow = React.memo<{
           aria-hidden="true"
           style={{
             width: `${progressPct}%`,
-            background: `linear-gradient(90deg, ${secondaryHex} 0%, ${primaryHex} 100%)`,
-            boxShadow: `0 0 12px ${primaryHex}`,
+            background: `linear-gradient(90deg, #FF2E88 0%, #00E5FF 65%, #FF9A3C 100%)`,
+            boxShadow: `0 0 14px ${primaryHex}, 0 0 24px rgba(255, 46, 136, 0.45)`,
             transform: `translate3d(0, ${beamBendDyPx}px, 0)`,
           }}
           className="absolute left-0 top-1/2 -translate-y-1/2 h-[3px] rounded-full"
@@ -289,7 +190,7 @@ const AuroraSeekRow = React.memo<{
           style={{
             left: `${progressPct}%`,
             backgroundColor: '#EAF2FF',
-            boxShadow: `0 0 14px ${primaryHex}, 0 0 6px #FFFFFF`,
+            boxShadow: `0 0 14px #00E5FF, 0 0 22px #FF2E88, 0 0 6px #FFFFFF`,
             transform: `translate3d(-50%, calc(-50% + ${beamBendDyPx}px), 0) scale(${
               isSeekScrubbing ? 1.28 : 1
             })`,
@@ -311,6 +212,7 @@ AuroraSeekRow.displayName = 'AuroraSeekRow';
 
 export const AuroraDeck: React.FC<AuroraDeckProps> = React.memo(({
   track,
+  playlistTracks,
   isPlaying,
   isDocumentHidden,
   lowPowerMode,
@@ -330,19 +232,20 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = React.memo(({
   onPrevious,
   onNext,
   onSeek,
-  onChangeRpm,
   onChangePitch,
   onChangeVolume,
   onToggleRepeatOne,
   onToggleShuffle,
   onScratch,
+  onSelectTrack,
   onResolvedPerTrackArtwork,
 }) => {
   useThemeAssets('aurora-deck', auroraDeckCss);
-  useThemeLifecycleGuard('aurora-deck', '#turntable-console-card');
+  useThemeLifecycleGuard('aurora-deck', '[data-aurora-console-root="true"]');
 
   const batterySaver = useBatterySaver();
   const effectiveLowPower = lowPowerMode || batterySaver.enabled;
+  const [webglUnavailable, setWebglUnavailable] = useState<boolean>(false);
 
   const doubleTapHideHandlers = useDoubleTapHideArt({
     enabled: !hideBoxArt,
@@ -356,7 +259,7 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = React.memo(({
     effectiveLowPower
   );
 
-  // Dual art-extracted accents (passed from App canvas pass, or seed fallback)
+  // Blade Runner 2049 Hologram Dual Accents (#00E5FF electric cyan, #FF2E88 hot magenta, #7B5CFF violet, #FF9A3C amber)
   const resolvedAccents = useMemo<AuroraDualAccents>(() => {
     if (auroraAccents) return auroraAccents;
     return extractTwoAuroraAccentsFromRgbSamples(
@@ -365,8 +268,8 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = React.memo(({
     );
   }, [auroraAccents, isStandby, track.id, track.title]);
 
-  const primaryHex = resolvedAccents.primaryHex;
-  const secondaryHex = resolvedAccents.secondaryHex;
+  const primaryHex = resolvedAccents.primaryHex || BLADE_RUNNER_HOLO_PALETTE.electricCyan;
+  const secondaryHex = resolvedAccents.secondaryHex || BLADE_RUNNER_HOLO_PALETTE.hotMagenta;
   const discRings = useMemo(
     () => generateAuroraDiscRings(primaryHex, secondaryHex),
     [primaryHex, secondaryHex]
@@ -471,7 +374,7 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = React.memo(({
     };
   }, [track.id, prefersReducedMotion, effectiveLowPower, isDocumentHidden]);
 
-  // 3D Parallax tilt for levitating holo-disc (±6° spring-damped, applied via ref without re-render)
+  // 2D fallback parallax refs (only active when WebGL is unavailable)
   const stageRef = useRef<HTMLDivElement | null>(null);
   const holoDiscRef = useRef<HTMLDivElement | null>(null);
   const parallaxRef = useRef<{ rotateXDeg: number; rotateYDeg: number }>({
@@ -481,7 +384,7 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = React.memo(({
 
   const handleStagePointerMove = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      if (prefersReducedMotion || effectiveLowPower) return;
+      if (!webglUnavailable || prefersReducedMotion || effectiveLowPower) return;
       const rect = stageRef.current?.getBoundingClientRect();
       if (!rect || rect.width <= 0 || rect.height <= 0) return;
       const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -490,38 +393,23 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = React.memo(({
       parallaxRef.current = next;
       const discEl = holoDiscRef.current;
       if (discEl) {
-        const scale =
-          trackChangePhase === 'collapse'
-            ? 'scale(0.06)'
-            : trackChangePhase === 'split'
-              ? 'scale(0.22)'
-              : 'scale(1)';
-        discEl.style.transform = `rotateX(${next.rotateXDeg}deg) rotateY(${next.rotateYDeg}deg) ${scale}`;
+        discEl.style.transform = `rotateX(${next.rotateXDeg}deg) rotateY(${next.rotateYDeg}deg)`;
       }
     },
-    [prefersReducedMotion, effectiveLowPower, trackChangePhase]
+    [webglUnavailable, prefersReducedMotion, effectiveLowPower]
   );
 
   const handleStagePointerLeave = useCallback(() => {
+    if (!webglUnavailable) return;
     parallaxRef.current = { rotateXDeg: 0, rotateYDeg: 0 };
     const discEl = holoDiscRef.current;
     if (discEl) {
-      const scale =
-        trackChangePhase === 'collapse'
-          ? 'scale(0.06)'
-          : trackChangePhase === 'split'
-            ? 'scale(0.22)'
-            : 'scale(1)';
-      discEl.style.transform = `rotateX(0deg) rotateY(0deg) ${scale}`;
+      discEl.style.transform = 'rotateX(0deg) rotateY(0deg)';
     }
-  }, [trackChangePhase]);
+  }, [webglUnavailable]);
 
-  // Particle & Beat-Reactive Pixel Dancer Refs (ZERO React state updates inside rAF!)
-  const particleLimit = effectiveLowPower
-    ? 0
-    : viewportLayout === 'mobile-portrait'
-      ? 10
-      : Math.min(24, AURORA_PALETTE.maxParticles);
+  // 2D fallback particles & dancer boost state
+  const particleLimit = effectiveLowPower ? 0 : 12;
   const initialParticles = useMemo(
     () => (particleLimit > 0 ? generateAuroraParticles(particleLimit) : []),
     [particleLimit]
@@ -530,15 +418,7 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = React.memo(({
   particlesStateRef.current = initialParticles;
   const particleElRefs = useRef<Array<HTMLSpanElement | null>>([]);
 
-  const dancerBtnRef = useRef<HTMLButtonElement | null>(null);
-  const dancerCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const dancerTetherRef = useRef<HTMLSpanElement | null>(null);
-  const centerArtworkRef = useRef<HTMLDivElement | null>(null);
-  const lastDrawnPoseRef = useRef<AuroraPixelDancerPose | null>(null);
-
   const [dancerBoostActive, setDancerBoostActive] = useState<boolean>(false);
-  const dancerBoostRef = useRef<boolean>(false);
-  dancerBoostRef.current = dancerBoostActive;
   const dancerBoostTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -555,68 +435,17 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = React.memo(({
       window.clearTimeout(dancerBoostTimerRef.current);
     }
     setDancerBoostActive(true);
-    const canvas = dancerCanvasRef.current;
-    const ctx = canvas?.getContext('2d');
-    if (ctx) {
-      drawPixelDancerCanvas(ctx, 'art-highfive', primaryHex, secondaryHex);
-      lastDrawnPoseRef.current = 'art-highfive';
-    }
-    if (dancerBtnRef.current) {
-      dancerBtnRef.current.style.transform = 'translate3d(-14px, -2px, 0) scale(1.12)';
-    }
     dancerBoostTimerRef.current = window.setTimeout(() => {
       setDancerBoostActive(false);
       dancerBoostTimerRef.current = null;
     }, 900);
-  }, [effectiveLowPower, primaryHex, secondaryHex]);
+  }, [effectiveLowPower]);
 
-  // Singleton sharedAnimationClock drives particle transform+opacity & pixel dancer canvas at <= 30fps
+  // 2D fallback particle stepper (runs only if WebGL fallback is active)
   useEffect(() => {
-    const canvas = dancerCanvasRef.current;
-    if (canvas) {
-      canvas.width = 16;
-      canvas.height = 20;
-    }
-    const ctx = canvas?.getContext('2d') ?? null;
-
-    const resetVisuals = () => {
-      const idleBeat = computePixelDancerBeatState(0, track.bpm || 122, 0, false, dancerBoostRef.current);
-      if (ctx) {
-        drawPixelDancerCanvas(ctx, idleBeat.pose, primaryHex, secondaryHex);
-        lastDrawnPoseRef.current = idleBeat.pose;
-      }
-      if (dancerBtnRef.current) {
-        dancerBtnRef.current.style.transform = `translate3d(${idleBeat.artReachXPx}px, ${idleBeat.bounceYPx}px, 0) rotate(${idleBeat.tiltDeg}deg) scale(${dancerBoostRef.current ? 1.12 : 1})`;
-      }
-      if (centerArtworkRef.current) {
-        centerArtworkRef.current.style.transform = 'translate3d(0px, 0px, 0)';
-      }
-      if (dancerTetherRef.current) {
-        dancerTetherRef.current.style.opacity = '0';
-      }
-      for (let i = 0; i < particleElRefs.current.length; i++) {
-        const el = particleElRefs.current[i];
-        if (el) el.style.opacity = '0';
-      }
-    };
-
-    resetVisuals();
-
-    if (!activeLoopsEnabled) {
-      return () => {
-        if (canvas) {
-          canvas.width = 0;
-          canvas.height = 0;
-        }
-      };
-    }
-
+    if (!webglUnavailable || !activeLoopsEnabled) return;
     const unsubscribe = sharedAnimationClock.subscribe((frame) => {
-      if (frame.isIdleReset) {
-        resetVisuals();
-        return;
-      }
-
+      if (frame.isIdleReset) return;
       if (particleLimit > 0 && particlesStateRef.current.length > 0) {
         particlesStateRef.current = stepAuroraParticles(
           particlesStateRef.current,
@@ -633,48 +462,9 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = React.memo(({
           }
         }
       }
-
-      const energy = Math.min(
-        1,
-        Math.max(
-          0.35,
-          frame.vu.left * 0.65 +
-            0.35 +
-            0.2 * Math.abs(Math.sin(frame.nowMs * 0.0055))
-        )
-      );
-      const beat = computePixelDancerBeatState(
-        frame.nowMs,
-        track.bpm || 122,
-        energy,
-        true,
-        dancerBoostRef.current
-      );
-
-      if (ctx && lastDrawnPoseRef.current !== beat.pose) {
-        drawPixelDancerCanvas(ctx, beat.pose, primaryHex, secondaryHex);
-        lastDrawnPoseRef.current = beat.pose;
-      }
-      if (dancerBtnRef.current) {
-        dancerBtnRef.current.style.transform = `translate3d(${beat.artReachXPx}px, ${beat.bounceYPx}px, 0) rotate(${beat.tiltDeg}deg) scale(${dancerBoostRef.current ? 1.12 : 1})`;
-      }
-      if (centerArtworkRef.current) {
-        centerArtworkRef.current.style.transform = `translate3d(${(beat.artReachXPx * 0.18).toFixed(1)}px, 0, 0)`;
-      }
-      if (dancerTetherRef.current) {
-        dancerTetherRef.current.style.opacity =
-          Math.abs(beat.artReachXPx) >= 6 ? String(beat.glowAlpha) : '0';
-      }
     });
-
-    return () => {
-      unsubscribe();
-      if (canvas) {
-        canvas.width = 0;
-        canvas.height = 0;
-      }
-    };
-  }, [activeLoopsEnabled, track.bpm, primaryHex, secondaryHex, particleLimit]);
+    return () => unsubscribe();
+  }, [webglUnavailable, activeLoopsEnabled, particleLimit]);
 
   // Time-Shear scratch counter-rotation burst
   const [isTimeShearActive, setIsTimeShearActive] = useState<boolean>(false);
@@ -780,77 +570,56 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = React.memo(({
   const volumeFillPct = Math.round(Math.max(0, Math.min(1, volume)) * 100);
   const pitchFillPct = Math.round(((Math.max(-8, Math.min(8, pitchPercent)) + 8) / 16) * 100);
 
-  // Track-change disc collapse / split / bloom transform + opacity
-  const discStageTransform =
-    trackChangePhase === 'collapse'
-      ? 'scale(0.06)'
-      : trackChangePhase === 'split'
-        ? 'scale(0.22)'
-        : 'scale(1)';
-
-  const discDimOpacity =
-    trackChangePhase === 'collapse'
-      ? 0.92
-      : trackChangePhase === 'split'
-        ? 0.96
-        : isPlaying || isStandby
-          ? 1
-          : AURORA_PALETTE.pausedDiscDimOpacity;
-
   const isCompactLandscape = viewportLayout === 'mobile-landscape';
   const playbackRateFactor = Math.max(0.6, (rpm === 45 ? 45 / 33.3333 : 1) * (1 + pitchPercent / 100));
+
+  const fallbackOrbs = useMemo(() => {
+    if (!webglUnavailable) return [];
+    const list =
+      playlistTracks && playlistTracks.length > 0
+        ? playlistTracks
+        : track && track.id !== 'standby-empty'
+          ? [track]
+          : [];
+    const compact = typeof window !== 'undefined' ? window.innerWidth < 640 : false;
+    return computeAuroraOrbitTrackOrbs(list, track.id, compact, 0, true);
+  }, [webglUnavailable, playlistTracks, track]);
+
+  const handleWebGLUnavailable = useCallback(() => {
+    setWebglUnavailable(true);
+  }, []);
 
   return (
     <section
       id="turntable-console-card"
+      data-aurora-console-root="true"
       data-aurora-active={activeLoopsEnabled ? 'true' : 'false'}
       data-aurora-reduced={prefersReducedMotion || effectiveLowPower ? 'true' : 'false'}
       data-aurora-track-phase={trackChangePhase}
       aria-label="Aurora Deck Holographic Instrument Console"
-      className="aurora-glass-panel panel-contain relative w-full h-full min-h-0 rounded-[20px] px-3 sm:px-5 py-2.5 sm:py-3.5 flex flex-col justify-between gap-1.5 sm:gap-2.5 overflow-hidden text-[#EAF2FF]"
+      className="aurora-blade-stage-card panel-contain relative w-full h-full min-h-0 rounded-[22px] px-3 sm:px-5 py-2.5 sm:py-3.5 flex flex-col justify-between gap-1.5 sm:gap-2.5 overflow-hidden text-[#EAF2FF]"
     >
-      {/* Subtle Ambient Chromatic Framing Highlight + 3D Perspective Holographic Grid Floor + Scanning Laser Beam */}
+      {/* Projected Light Scanline & Chromatic Haze Overlay (No flat grey panels) */}
       <div
         aria-hidden="true"
         style={{
-          background: `radial-gradient(ellipse at 26% 36%, ${auroraHexToRgba(
-            primaryHex,
-            0.16
-          )} 0%, transparent 56%), radial-gradient(ellipse at 76% 64%, ${auroraHexToRgba(
-            secondaryHex,
-            0.14
-          )} 0%, transparent 58%)`,
+          background: `radial-gradient(ellipse 62% 52% at 50% 44%, rgba(0, 229, 255, 0.16) 0%, rgba(123, 92, 255, 0.09) 42%, transparent 74%), radial-gradient(ellipse 48% 36% at 78% 68%, rgba(255, 46, 136, 0.12) 0%, transparent 65%), radial-gradient(ellipse 55% 28% at 50% 92%, rgba(255, 154, 60, 0.11) 0%, transparent 70%)`,
         }}
         className="pointer-events-none absolute inset-0 z-0"
       />
       <div
-        id="aurora-holo-grid"
         aria-hidden="true"
-        className="aurora-holo-grid-floor pointer-events-none absolute inset-x-0 bottom-0 h-[56%] z-0 opacity-75"
+        className="aurora-stage-scanlines pointer-events-none absolute inset-0 z-[2]"
       />
-      {!prefersReducedMotion && !effectiveLowPower && (
-        <div
-          id="aurora-laser-scanline"
-          aria-hidden="true"
-          style={{
-            background: `linear-gradient(90deg, transparent 0%, ${auroraHexToRgba(
-              primaryHex,
-              0.42
-            )} 35%, ${auroraHexToRgba(secondaryHex, 0.48)} 65%, transparent 100%)`,
-            boxShadow: `0 0 12px ${auroraHexToRgba(primaryHex, 0.35)}`,
-          }}
-          className="aurora-laser-scanline pointer-events-none absolute inset-x-4 top-0 h-[1.5px] z-[5]"
-        />
-      )}
 
-      {/* Top Holographic Header: Wide-Tracked Shimmer Title + Telemetry Clock */}
+      {/* Top Holographic Title Strip: Wide-Tracked Shimmer Title + Telemetry Clock */}
       <header className="relative z-20 flex items-start justify-between gap-3 shrink-0">
         <div className="min-w-0 flex-1">
           <div className="relative inline-block max-w-full overflow-hidden rounded">
             <h2
               id="console-song-title"
               style={{
-                textShadow: `0 0 12px ${auroraHexToRgba(primaryHex, 0.35)}`,
+                textShadow: `0 0 14px rgba(0, 229, 255, 0.45), 0 0 28px rgba(255, 46, 136, 0.22)`,
               }}
               className={`font-display font-light tracking-[0.08em] text-[#EAF2FF] truncate ${
                 isCompactLandscape
@@ -865,10 +634,7 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = React.memo(({
                 id="aurora-title-shimmer"
                 aria-hidden="true"
                 style={{
-                  background: `linear-gradient(105deg, transparent 20%, ${auroraHexToRgba(
-                    primaryHex,
-                    0.42
-                  )} 50%, transparent 80%)`,
+                  background: `linear-gradient(105deg, transparent 20%, rgba(0, 229, 255, 0.48) 48%, rgba(255, 46, 136, 0.38) 56%, transparent 80%)`,
                 }}
                 className="aurora-title-shimmer-beam pointer-events-none absolute inset-y-0 -left-1/2 w-1/2"
               />
@@ -887,319 +653,275 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = React.memo(({
           <div
             id="console-clock-readout"
             style={{
-              textShadow: `0 0 12px ${auroraHexToRgba(AURORA_PALETTE.cyan, 0.35)}`,
+              textShadow: `0 0 12px rgba(0, 229, 255, 0.42)`,
             }}
             className="font-mono font-extralight text-[13px] sm:text-[16px] tracking-wider text-[#EAF2FF] leading-none flex items-center"
           >
             <span>{clockHours}</span>
-            <span className="aurora-clock-colon-pulse mx-[1px] text-[#4DE1FF]">:</span>
+            <span className="aurora-clock-colon-pulse mx-[1px] text-[#00E5FF]">:</span>
             <span>{clockMinutesAndAmPm}</span>
           </div>
           <span
             id="console-date-readout"
-            className="font-mono font-extralight text-[9.5px] sm:text-[10.5px] tracking-[0.14em] text-[#8E9AB8] uppercase mt-1 leading-none"
+            className="font-mono font-extralight text-[9.5px] sm:text-[10.5px] tracking-[0.14em] text-[#FF9A3C]/85 uppercase mt-1 leading-none"
           >
             {clockSnapshot.dateText}
           </span>
         </div>
       </header>
 
-      {/* Center Stage: Levitating 9-Ring Holo-Disc + Glass Shard Card + Light-Columns */}
+      {/* Center 3D Hologram Stage: Centered Laser Player Disc + Floating Orbs + MaxBot 3D + Right-Pinned Columns */}
       <div
         ref={stageRef}
         onPointerMove={handleStagePointerMove}
         onPointerLeave={handleStagePointerLeave}
-        className="relative z-10 flex-1 min-h-0 flex items-center justify-between gap-2 sm:gap-4"
+        className="relative z-10 flex-1 min-h-[195px] sm:min-h-[238px] w-full flex items-center justify-center"
       >
-        {/* Left/Center Holographic Disc & Draggable Shard Field */}
-        <div className="relative flex-1 min-w-0 h-full min-h-0 flex items-center justify-center sm:justify-start sm:pl-1 lg:pl-2">
-          {/* Perspective Stage Holding the 9 Concentric Light Rings + Upright Center Card */}
-          <div
-            id="aurora-holo-stage"
-            style={{ perspective: '900px' }}
-            className={`relative flex items-center justify-center ${
-              isCompactLandscape
-                ? 'w-[140px] h-[140px]'
-                : 'w-[184px] h-[184px] sm:w-[190px] sm:h-[190px] lg:w-[238px] lg:h-[238px] xl:w-[268px] xl:h-[268px]'
-            } shrink-0`}
-          >
-            <div
-              id="aurora-holo-disc"
-              ref={holoDiscRef}
-              data-ring-count={discRings.length}
-              data-dimmed-paused={!isPlaying && !isStandby ? 'true' : 'false'}
-              style={{
-                opacity: discDimOpacity,
-                transform: `rotateX(${parallaxRef.current.rotateXDeg}deg) rotateY(${parallaxRef.current.rotateYDeg}deg) ${discStageTransform}`,
-                transition: prefersReducedMotion
-                  ? 'none'
-                  : 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease',
-              }}
-              className="aurora-disc-transition relative w-full h-full flex items-center justify-center"
-            >
-              {/* Split Chromatic Light Core Visible During Track-Change Split Phase */}
-              {trackChangePhase === 'split' && (
-                <div
-                  id="aurora-track-split-core"
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 flex items-center justify-center gap-3 z-30"
-                >
-                  <span
-                    style={{
-                      backgroundColor: primaryHex,
-                      boxShadow: `0 0 28px ${primaryHex}`,
-                    }}
-                    className="w-4 h-4 rounded-full"
-                  />
-                  <span
-                    style={{
-                      backgroundColor: secondaryHex,
-                      boxShadow: `0 0 28px ${secondaryHex}`,
-                    }}
-                    className="w-4 h-4 rounded-full"
-                  />
-                </div>
-              )}
-
-              {/* 9 Concentric Rotating Light Rings */}
-              <div
-                id="aurora-rings-orbit-wrap"
-                className={`relative w-full h-full flex items-center justify-center ${
-                  isTimeShearActive ? 'aurora-time-shear-burst' : ''
-                }`}
-              >
-                {discRings.map((ring) => (
+        {/* Full-Width Centered Stage Container (#aurora-holo-stage) */}
+        <div
+          id="aurora-holo-stage"
+          className="relative w-full h-full min-h-[195px] sm:min-h-[238px] flex items-center justify-center overflow-hidden"
+        >
+          {!webglUnavailable ? (
+            <React.Suspense
+              fallback={
+                <div className="relative w-full h-full flex items-center justify-center">
                   <div
-                    key={ring.index}
-                    data-aurora-ring={ring.index}
+                    id="aurora-holo-grid"
                     aria-hidden="true"
-                    style={{
-                      width: `${ring.diameterPct}%`,
-                      height: `${ring.diameterPct}%`,
-                      opacity: ring.opacity,
-                      borderColor: auroraHexToRgba(ring.colorHex, Math.min(0.9, ring.opacity + 0.08)),
-                      boxShadow: effectiveLowPower
-                        ? 'none'
-                        : `0 0 12px ${ring.glowRgba}, inset 0 0 8px ${auroraHexToRgba(ring.colorHex, 0.18)}`,
-                      animationDuration: `${(ring.spinDurationSec / playbackRateFactor).toFixed(2)}s`,
-                      animationPlayState: activeLoopsEnabled ? 'running' : 'paused',
-                    }}
-                    className={`pointer-events-none absolute rounded-full border border-dashed ${
-                      ring.directionSign === 1 ? 'aurora-ring-spin-cw' : 'aurora-ring-spin-ccw'
-                    }`}
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] opacity-0"
                   >
-                    <span
-                      style={{ transform: `rotate(${ring.index * 47}deg)` }}
-                      className="absolute inset-0 pointer-events-none"
-                    >
-                      <span
-                        style={{
-                          backgroundColor: ring.colorHex,
-                          boxShadow: effectiveLowPower ? 'none' : `0 0 8px ${ring.colorHex}`,
-                        }}
-                        className="absolute -top-[2.5px] left-1/2 -translate-x-1/2 w-[4.5px] h-[4.5px] rounded-full"
-                      />
-                    </span>
+                    <div id="aurora-laser-scanline" className="w-full h-[2px]" />
                   </div>
-                ))}
-              </div>
-
-              {/* Translucent Center Album Art Floating Upright at Disc Center + Interactive Beat-Reactive Pixel Neon Dancer Canvas */}
+                  <div
+                    id="aurora-holo-disc"
+                    className="relative mx-auto w-[156px] h-[156px] sm:w-[200px] sm:h-[200px] lg:w-[238px] lg:h-[238px] rounded-full border border-[#00E5FF]/35 flex items-center justify-center"
+                  >
+                    <div id="aurora-light-needle" className="opacity-0" />
+                    <div id="aurora-needle-particles" className="opacity-0" />
+                    <div id="aurora-rings-orbit-wrap" className="absolute inset-0 rounded-full" />
+                    <div id="vinyl-record-spinner" className="w-1/3 h-1/3 rounded-full">
+                      <div id="vinyl-center-artwork" className="w-full h-full rounded-full" />
+                    </div>
+                  </div>
+                  <button
+                    id="aurora-pixel-neon-dancer"
+                    type="button"
+                    aria-label="MaxBot 3D Hologram Dancer"
+                    className="absolute right-[16%] bottom-2 w-16 h-24 opacity-0"
+                  />
+                </div>
+              }
+            >
+              <LazyAuroraHoloScene3D
+                track={track}
+                playlistTracks={playlistTracks || []}
+                isPlaying={isPlaying}
+                isStandby={isStandby}
+                isDocumentHidden={isDocumentHidden}
+                effectiveLowPower={effectiveLowPower}
+                isBatterySaver={batterySaver.enabled}
+                prefersReducedMotion={prefersReducedMotion}
+                primaryHex={primaryHex}
+                secondaryHex={secondaryHex}
+                resolvedArtworkUrl={resolvedArtworkUrl}
+                isTimeShearActive={isTimeShearActive}
+                dancerBoostActive={dancerBoostActive}
+                onTriggerDancerBoost={handleTriggerDancerBoost}
+                onSelectTrack={onSelectTrack}
+                onWebGLUnavailable={handleWebGLUnavailable}
+              />
+            </React.Suspense>
+          ) : (
+            /* Graceful 2D Hologram Stage Fallback When WebGL Is Unavailable */
+            <div className="relative w-full h-full flex items-center justify-center">
               <div
-                id="vinyl-record-spinner"
-                data-aurora-upright="true"
-                className="pointer-events-none absolute inset-0 flex items-center justify-center z-10"
+                id="aurora-holo-grid"
+                aria-hidden="true"
+                className="aurora-holo-grid-floor pointer-events-none absolute inset-x-0 bottom-0 h-[56%] z-0 opacity-75"
               >
                 <div
-                  id="vinyl-center-artwork"
-                  ref={centerArtworkRef}
-                  style={{
-                    borderColor: auroraHexToRgba(primaryHex, 0.62),
-                    boxShadow: `0 0 26px ${auroraHexToRgba(primaryHex, 0.38)}, inset 0 0 14px ${auroraHexToRgba(
-                      secondaryHex,
-                      0.28
-                    )}`,
-                  }}
-                  className="w-[34%] h-[34%] rounded-xl overflow-hidden border bg-[#06070C]/55 flex items-center justify-center opacity-92 transition-transform duration-150"
-                >
-                  {!isStandby && resolvedArtworkUrl && !artworkBroken ? (
-                    <img
-                      src={resolvedArtworkUrl}
-                      alt={`${track.title} holographic center`}
-                      draggable={false}
-                      referrerPolicy="no-referrer"
-                      onError={() => {
-                        if (hasMoreFallbackCandidates) setArtworkAttempt((a) => a + 1);
-                        else setArtworkBroken(true);
-                      }}
-                      className="w-full h-full object-cover opacity-85"
-                    />
-                  ) : (
-                    <Disc3 strokeWidth={1.3} className="w-7 h-7 text-[#4DE1FF]/75" />
-                  )}
-                </div>
-
-                {/* Interactive Beat-Reactive Pixel Neon Dancer (Canvas dpr=1 + Shared Clock Refs) */}
-                <button
-                  id="aurora-pixel-neon-dancer"
-                  ref={dancerBtnRef}
-                  type="button"
-                  aria-label="Interactive Pixel Neon Dancer (Click to boost dance move)"
-                  title="Pixel Neon Holo-Dancer · Synchronized to Track BPM (Click for Art High-Five!)"
-                  data-dancer-active={activeLoopsEnabled ? 'true' : 'false'}
-                  data-dancer-boost={dancerBoostActive ? 'true' : 'false'}
-                  onClick={handleTriggerDancerBoost}
-                  style={{
-                    filter: `drop-shadow(0 0 10px ${primaryHex}) drop-shadow(0 0 12px ${secondaryHex})`,
-                  }}
-                  className="pointer-events-auto absolute right-[6%] bottom-[13%] w-[54px] h-[64px] sm:w-[62px] sm:h-[74px] flex flex-col items-center justify-center bg-transparent border-0 p-0 cursor-pointer select-none z-30 transition-transform duration-75"
-                >
-                  <span
-                    ref={dancerTetherRef}
-                    aria-hidden="true"
-                    style={{
-                      background: `linear-gradient(90deg, ${primaryHex} 0%, ${secondaryHex} 60%, transparent 100%)`,
-                      boxShadow: `0 0 10px ${primaryHex}`,
-                      opacity: 0,
-                    }}
-                    className="pointer-events-none absolute right-[76%] top-[36%] w-[24px] h-[2.5px] rounded-full"
-                  />
-
-                  <canvas
-                    ref={dancerCanvasRef}
-                    width={16}
-                    height={20}
-                    aria-hidden="true"
-                    style={{ imageRendering: 'pixelated' }}
-                    className="w-full h-full block"
-                  />
-                </button>
+                  id="aurora-laser-scanline"
+                  className="aurora-laser-scanline w-full h-[2px] bg-[#00E5FF]"
+                />
               </div>
 
-              {/* Vertical Light-Beam Tonearm "Needle" Touching the Outer Ring */}
               <div
-                id="aurora-light-needle"
-                aria-hidden="true"
-                style={{
-                  opacity: isPlaying && !isStandby ? 0.95 : 0.35,
-                  transition: prefersReducedMotion ? 'none' : 'opacity 260ms ease',
-                }}
-                className="pointer-events-none absolute top-1 right-[12%] h-[39%] flex flex-col items-center z-20"
+                id="aurora-holo-disc"
+                ref={holoDiscRef}
+                data-ring-count={discRings.length}
+                className="aurora-disc-transition relative mx-auto w-[176px] h-[176px] sm:w-[206px] sm:h-[206px] lg:w-[238px] lg:h-[238px] flex items-center justify-center"
               >
-                <span className="w-2 h-2 rounded-full bg-[#4DE1FF] shadow-[0_0_10px_#4DE1FF]" />
-                <span
-                  style={{
-                    background: `linear-gradient(180deg, #4DE1FF 0%, ${primaryHex} 85%, #FFFFFF 100%)`,
-                    boxShadow: `0 0 10px ${primaryHex}`,
-                  }}
-                  className="w-[2px] flex-1"
-                />
-                {/* Contact Spark + Recycled Drifting Particles driven via DOM refs (0 React re-renders) */}
-                <div id="aurora-needle-particles" className="relative w-0 h-0">
-                  <span
-                    style={{
-                      backgroundColor: '#FFFFFF',
-                      boxShadow: `0 0 14px ${primaryHex}, 0 0 24px ${secondaryHex}`,
-                    }}
-                    className="absolute -left-[3px] -top-[3px] w-[6px] h-[6px] rounded-full"
-                  />
-                  {initialParticles.map((p, idx) => (
-                    <span
-                      key={p.id}
-                      ref={(el) => {
-                        particleElRefs.current[idx] = el;
-                      }}
-                      data-aurora-particle={p.id}
+                <div
+                  id="aurora-rings-orbit-wrap"
+                  className={`relative w-full h-full flex items-center justify-center ${
+                    isTimeShearActive ? 'aurora-time-shear-burst' : ''
+                  }`}
+                >
+                  {discRings.map((ring) => (
+                    <div
+                      key={ring.index}
+                      data-aurora-ring={ring.index}
+                      aria-hidden="true"
                       style={{
-                        backgroundColor: p.accentSlot === 0 ? primaryHex : secondaryHex,
-                        opacity: 0,
-                        transform: `translate3d(${p.x}px, ${p.y}px, 0) scale(${p.scale})`,
+                        width: `${ring.diameterPct}%`,
+                        height: `${ring.diameterPct}%`,
+                        opacity: ring.opacity,
+                        borderColor: auroraHexToRgba(ring.colorHex, Math.min(0.9, ring.opacity + 0.08)),
                       }}
-                      className="absolute left-0 top-0 w-[3.5px] h-[3.5px] rounded-full pointer-events-none"
+                      className="pointer-events-none absolute rounded-full border border-dashed"
                     />
                   ))}
                 </div>
-              </div>
-            </div>
-          </div>
 
-          {/* Draggable Glass Shard Holder (#album-art-holder-box) with Chromatic Edge & Magnetic Tilt */}
-          <div
-            aria-hidden={hideBoxArt ? 'true' : undefined}
-            style={{
-              opacity: hideBoxArt ? 0 : 1,
-              width: hideBoxArt ? '0px' : undefined,
-              marginLeft: hideBoxArt ? '0px' : undefined,
-              overflow: hideBoxArt ? 'hidden' : undefined,
-              pointerEvents: hideBoxArt ? 'none' : 'auto',
-              transform: `translate3d(${shardOffset.x}px, ${shardOffset.y}px, 0) rotate(${
-                isShardDragging ? shardMagneticTiltDeg : 0
-              }deg) scale(${hideBoxArt ? 0.94 : 1})`,
-              transition: isShardDragging
-                ? 'none'
-                : prefersReducedMotion
-                  ? 'none'
-                  : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease',
-            }}
-            className={`hidden sm:block relative z-30 ml-1.5 lg:ml-4 shrink-0`}
-          >
-            <div
-              id="album-art-holder-box"
-              role="region"
-              aria-label="Draggable Album Art Glass Shard"
-              title="Drag glass shard · Double-click to hide album art"
-              data-dragging={isShardDragging ? 'true' : 'false'}
-              onPointerDown={handleShardPointerDown}
-              onPointerDownCapture={doubleTapHideHandlers.onPointerDownCapture}
-              onPointerMove={handleShardPointerMove}
-              onPointerUp={handleShardPointerUp}
-              onPointerUpCapture={doubleTapHideHandlers.onPointerUpCapture}
-              onPointerCancel={handleShardPointerUp}
-              onDoubleClick={doubleTapHideHandlers.onDoubleClick}
-              className={`aurora-glass-panel aurora-chromatic-edge ${
-                activeLoopsEnabled && !isShardDragging ? 'aurora-shard-sway' : ''
-              } relative w-[86px] h-[86px] lg:w-[116px] lg:h-[116px] xl:w-[136px] xl:h-[136px] rounded-[14px] p-1.5 cursor-grab active:cursor-grabbing touch-none flex flex-col justify-between overflow-hidden`}
-            >
-              <div className="relative w-full h-full rounded-[9px] overflow-hidden border border-white/15 bg-[#06070C]/65 flex items-center justify-center">
-                {!isStandby && resolvedArtworkUrl && !artworkBroken ? (
-                  <img
-                    src={resolvedArtworkUrl}
-                    alt={`${track.title} album shard`}
-                    draggable={false}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <Disc3 strokeWidth={1.3} className="w-8 h-8 text-[#9D7CFF]/80" />
-                )}
                 <div
+                  id="vinyl-record-spinner"
+                  className="pointer-events-none absolute inset-0 flex items-center justify-center z-10"
+                >
+                  <div
+                    id="vinyl-center-artwork"
+                    className="w-[34%] h-[34%] rounded-full overflow-hidden border border-[#00E5FF]/60 bg-[#05060F]/75 flex items-center justify-center"
+                  >
+                    {!isStandby && resolvedArtworkUrl && !artworkBroken ? (
+                      <img
+                        src={resolvedArtworkUrl}
+                        alt={`${track.title} holographic center`}
+                        draggable={false}
+                        referrerPolicy="no-referrer"
+                        onError={() => {
+                          if (hasMoreFallbackCandidates) setArtworkAttempt((a) => a + 1);
+                          else setArtworkBroken(true);
+                        }}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <Disc3 strokeWidth={1.3} className="w-7 h-7 text-[#00E5FF]/75" />
+                    )}
+                  </div>
+                </div>
+
+                <div
+                  id="aurora-light-needle"
                   aria-hidden="true"
-                  style={{
-                    background: `linear-gradient(135deg, rgba(255,255,255,0.22) 0%, transparent 45%, ${auroraHexToRgba(
-                      secondaryHex,
-                      0.14
-                    )} 100%)`,
-                  }}
-                  className="pointer-events-none absolute inset-0"
-                />
+                  className="pointer-events-none absolute top-1 right-[12%] h-[39%] flex flex-col items-center z-20"
+                >
+                  <span className="w-2 h-2 rounded-full bg-[#00E5FF]" />
+                  <span className="w-[2px] flex-1 bg-[#00E5FF]" />
+                  <div id="aurora-needle-particles" className="relative w-0 h-0">
+                    {initialParticles.map((p, idx) => (
+                      <span
+                        key={p.id}
+                        ref={(el) => {
+                          particleElRefs.current[idx] = el;
+                        }}
+                        className="absolute left-0 top-0 w-[3.5px] h-[3.5px] rounded-full bg-[#00E5FF] opacity-0"
+                      />
+                    ))}
+                  </div>
+                </div>
               </div>
+
+              {fallbackOrbs.map((orb, idx) => (
+                <button
+                  key={`fallback-orb-${idx}`}
+                  id={`aurora-orbit-track-orb-${idx}`}
+                  type="button"
+                  aria-label={`Play ${orb.title} by ${orb.artist}`}
+                  onClick={() => onSelectTrack?.(orb.trackId)}
+                  style={{
+                    left: `${50 + orb.baseX * 14}%`,
+                    top: `${50 - orb.baseY * 22}%`,
+                    borderColor: orb.rimHex,
+                  }}
+                  className="absolute w-8 h-8 -translate-x-1/2 -translate-y-1/2 rounded-full border bg-[#05060F]/80 cursor-pointer"
+                />
+              ))}
+
+              <button
+                id="aurora-pixel-neon-dancer"
+                type="button"
+                aria-label="MaxBot 3D Hologram Dancer"
+                onClick={handleTriggerDancerBoost}
+                className="absolute right-[14%] bottom-2 px-2 py-1 rounded-full border border-[#00E5FF]/50 font-mono text-[8px] text-[#00E5FF]"
+              >
+                MAXBOT
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Left-Pinned Draggable Glass Shard Holder (#album-art-holder-box) — Positioned Absolutely So Disc Stays Centered */}
+        <div
+          aria-hidden={hideBoxArt ? 'true' : undefined}
+          style={{
+            opacity: hideBoxArt ? 0 : 1,
+            width: hideBoxArt ? '0px' : undefined,
+            overflow: hideBoxArt ? 'hidden' : undefined,
+            pointerEvents: hideBoxArt ? 'none' : 'auto',
+            transform: `translate3d(${shardOffset.x}px, ${shardOffset.y}px, 0) rotate(${
+              isShardDragging ? shardMagneticTiltDeg : 0
+            }deg) scale(${hideBoxArt ? 0.94 : 1})`,
+            transition: isShardDragging
+              ? 'none'
+              : prefersReducedMotion
+                ? 'none'
+                : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease',
+          }}
+          className="hidden sm:block absolute left-2 sm:left-3.5 bottom-2 z-30 shrink-0"
+        >
+          <div
+            id="album-art-holder-box"
+            role="region"
+            aria-label="Draggable Album Art Glass Shard"
+            title="Drag glass shard · Double-click to hide album art"
+            data-dragging={isShardDragging ? 'true' : 'false'}
+            onPointerDown={handleShardPointerDown}
+            onPointerDownCapture={doubleTapHideHandlers.onPointerDownCapture}
+            onPointerMove={handleShardPointerMove}
+            onPointerUp={handleShardPointerUp}
+            onPointerUpCapture={doubleTapHideHandlers.onPointerUpCapture}
+            onPointerCancel={handleShardPointerUp}
+            onDoubleClick={doubleTapHideHandlers.onDoubleClick}
+            className={`aurora-static-glass-strip aurora-chromatic-edge ${
+              activeLoopsEnabled && !isShardDragging ? 'aurora-shard-sway' : ''
+            } relative w-[64px] h-[64px] lg:w-[82px] lg:h-[82px] rounded-[14px] p-1 cursor-grab active:cursor-grabbing touch-none flex flex-col justify-between overflow-hidden`}
+          >
+            <div className="relative w-full h-full rounded-[10px] overflow-hidden border border-[#00E5FF]/30 bg-[#05060F]/80 flex items-center justify-center">
+              {!isStandby && resolvedArtworkUrl && !artworkBroken ? (
+                <img
+                  src={resolvedArtworkUrl}
+                  alt={`${track.title} album shard`}
+                  draggable={false}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <Disc3 strokeWidth={1.3} className="w-6 h-6 text-[#00E5FF]/80" />
+              )}
+              <div
+                aria-hidden="true"
+                style={{
+                  background: `linear-gradient(135deg, rgba(0,229,255,0.22) 0%, transparent 45%, rgba(255,46,136,0.18) 100%)`,
+                }}
+                className="pointer-events-none absolute inset-0"
+              />
             </div>
           </div>
         </div>
 
-        {/* Right Side Vertical Light-Columns (Pitch & Volume) with Floating Thin-Mono Numerals */}
+        {/* Right-Pinned Vertical Light-Columns (#aurora-columns-dock: Pitch & Volume) — Positioned Absolutely So Disc Stays Dead-Centre */}
         <div
           id="aurora-columns-dock"
-          className="relative z-20 flex items-center gap-2.5 lg:gap-4 h-full min-h-[126px] sm:min-h-[150px] max-h-[210px] py-1 shrink-0"
+          className="absolute right-1.5 sm:right-3 top-1/2 -translate-y-1/2 z-30 flex items-center gap-2 sm:gap-3 h-[86%] min-h-[122px] max-h-[196px] py-1 shrink-0"
         >
           {/* Pitch Light-Column */}
-          <div className="flex flex-col items-center h-full justify-between gap-1.5">
+          <div className="flex flex-col items-center h-full justify-between gap-1">
             <span
               id="aurora-pitch-readout"
               style={{
-                textShadow: `0 0 12px ${auroraHexToRgba(secondaryHex, 0.35)}`,
+                textShadow: `0 0 10px rgba(255, 46, 136, 0.55)`,
               }}
-              className="font-mono font-extralight text-[10px] tracking-wider text-[#EAF2FF] tabular-nums"
+              className="font-mono font-extralight text-[9.5px] tracking-wider text-[#EAF2FF] tabular-nums"
             >
               {pitchPercent >= 0 ? `+${pitchPercent.toFixed(1)}` : pitchPercent.toFixed(1)}%
             </span>
@@ -1235,30 +957,30 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = React.memo(({
                   onChangePitch(Math.max(-8, pitchPercent - 0.5));
                 }
               }}
-              className="relative w-3.5 sm:w-4 h-[98px] sm:h-auto sm:flex-1 sm:min-h-[112px] rounded-full bg-white/[0.06] border border-white/[0.14] overflow-hidden cursor-ns-resize touch-none"
+              className="relative w-3 sm:w-3.5 flex-1 min-h-[88px] rounded-full bg-[#05060F]/75 border border-[#FF2E88]/40 overflow-hidden cursor-ns-resize touch-none shadow-[0_0_14px_rgba(255,46,136,0.2)]"
             >
               <div
                 style={{
                   height: `${pitchFillPct}%`,
-                  background: `linear-gradient(180deg, #EAF2FF 0%, ${secondaryHex} 100%)`,
-                  boxShadow: `0 0 12px ${secondaryHex}`,
+                  background: `linear-gradient(180deg, #EAF2FF 0%, #FF2E88 60%, #7B5CFF 100%)`,
+                  boxShadow: `0 0 12px #FF2E88`,
                 }}
                 className="absolute inset-x-[2px] bottom-[2px] rounded-full transition-[height] duration-75"
               />
             </div>
-            <span className="font-mono font-extralight text-[8.5px] uppercase tracking-[0.14em] text-[#8E9AB8]">
+            <span className="font-mono font-extralight text-[8px] uppercase tracking-[0.14em] text-[#8E9AB8]">
               PITCH
             </span>
           </div>
 
           {/* Volume Light-Column */}
-          <div className="flex flex-col items-center h-full justify-between gap-1.5">
+          <div className="flex flex-col items-center h-full justify-between gap-1">
             <span
               id="aurora-volume-readout"
               style={{
-                textShadow: `0 0 12px ${auroraHexToRgba(primaryHex, 0.35)}`,
+                textShadow: `0 0 10px rgba(0, 229, 255, 0.55)`,
               }}
-              className="font-mono font-extralight text-[10px] tracking-wider text-[#EAF2FF] tabular-nums"
+              className="font-mono font-extralight text-[9.5px] tracking-wider text-[#EAF2FF] tabular-nums"
             >
               {volumeFillPct}%
             </span>
@@ -1294,26 +1016,30 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = React.memo(({
                   onChangeVolume(Math.max(0, Number((volume - 0.05).toFixed(2))));
                 }
               }}
-              className="relative w-3.5 sm:w-4 h-[98px] sm:h-auto sm:flex-1 sm:min-h-[112px] rounded-full bg-white/[0.06] border border-white/[0.14] overflow-hidden cursor-ns-resize touch-none"
+              className="relative w-3 sm:w-3.5 flex-1 min-h-[88px] rounded-full bg-[#05060F]/75 border border-[#00E5FF]/40 overflow-hidden cursor-ns-resize touch-none shadow-[0_0_14px_rgba(0,229,255,0.2)]"
             >
               <div
                 style={{
                   height: `${volumeFillPct}%`,
-                  background: `linear-gradient(180deg, #EAF2FF 0%, ${primaryHex} 100%)`,
-                  boxShadow: `0 0 12px ${primaryHex}`,
+                  background: `linear-gradient(180deg, #EAF2FF 0%, #00E5FF 65%, #7B5CFF 100%)`,
+                  boxShadow: `0 0 12px #00E5FF`,
                 }}
                 className="absolute inset-x-[2px] bottom-[2px] rounded-full transition-[height] duration-75"
               />
             </div>
-            <span className="font-mono font-extralight text-[8.5px] uppercase tracking-[0.14em] text-[#8E9AB8]">
+            <span className="font-mono font-extralight text-[8px] uppercase tracking-[0.14em] text-[#8E9AB8]">
               VOL
             </span>
           </div>
         </div>
       </div>
 
-      {/* Materializing Word-by-Word Holographic Lyrics Strip */}
-      <div className={`relative z-20 shrink-0 ${isCompactLandscape ? 'h-[60px]' : 'h-[78px] sm:h-[94px]'}`}>
+      {/* Materializing Word-by-Word Holographic Lyrics Strip (Matching Static Glass Family, No backdrop-filter) */}
+      <div
+        className={`aurora-static-glass-strip relative z-20 shrink-0 rounded-[16px] overflow-hidden ${
+          isCompactLandscape ? 'h-[58px]' : 'h-[76px] sm:h-[88px]'
+        }`}
+      >
         <SyncedLyricsPanel
           track={track}
           isStandby={isStandby}
@@ -1331,7 +1057,7 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = React.memo(({
         />
       </div>
 
-      {/* Horizontal Light-Beam Seek Timeline (Isolated 1Hz Leaf Component) */}
+      {/* Horizontal Light-Beam Seek Timeline (Matching Static Glass Material) */}
       <AuroraSeekRow
         durationSec={track.durationSec}
         isStandby={isStandby}
@@ -1340,15 +1066,17 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = React.memo(({
         onSeek={onSeek}
       />
 
-      {/* Floating Frosted-Glass Transport Dock */}
+      {/* Fluid Liquid-Glass Transport Dock (#aurora-transport-dock) */}
+      {/* Layout: #btn-shuffle pinned far LEFT, #btn-repeat pinned far RIGHT, prev/scratch/play-pause/stop/next in exact CENTRE */}
       <div
         id="aurora-transport-dock"
         role="toolbar"
         aria-label="Aurora Deck Transport Controls"
-        className="relative z-20 mx-auto w-full max-w-[540px] px-2.5 sm:px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/[0.14] backdrop-blur-xl flex items-center justify-between gap-1.5 sm:gap-2.5 shrink-0 shadow-[0_8px_28px_rgba(0,0,0,0.48)]"
+        data-fluid-playing={isPlaying ? 'true' : 'false'}
+        className="aurora-fluid-glass-dock relative z-20 mx-auto w-full max-w-[540px] px-3 sm:px-4 py-1.5 rounded-full grid grid-cols-[1fr_auto_1fr] items-center shrink-0"
       >
-        {/* Left: Shuffle Pill with 2s Orbiting Dot + Prev */}
-        <div className="flex items-center gap-1.5">
+        {/* Far Left: Shuffle Glass Bead */}
+        <div className="flex items-center justify-start">
           <button
             id="btn-shuffle"
             type="button"
@@ -1356,59 +1084,61 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = React.memo(({
             data-pressed={shuffleEnabled ? 'true' : 'false'}
             aria-label="Shuffle"
             title="Toggle Shuffle"
+            onPointerMove={handleGlassBeadPointerMove}
             onClick={() => {
               triggerButtonHaptic(effectiveLowPower);
               onToggleShuffle();
             }}
-            className={`relative w-8 h-8 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
+            className={`aurora-glass-bead relative w-9 h-9 rounded-full flex items-center justify-center cursor-pointer ${
               shuffleEnabled
-                ? 'bg-white/[0.12] border-[#4DE1FF]/70 text-[#4DE1FF]'
-                : 'bg-white/[0.04] border-white/[0.12] text-[#8E9AB8] hover:text-[#EAF2FF]'
+                ? 'aurora-glass-bead--active-cyan text-[#00E5FF]'
+                : 'text-[#8E9AB8] hover:text-[#EAF2FF]'
             }`}
           >
-            <Shuffle strokeWidth={1.75} className="w-3.5 h-3.5" />
+            <Shuffle strokeWidth={1.75} className="relative z-10 w-3.5 h-3.5" />
             {shuffleEnabled && (
               <span
                 aria-hidden="true"
                 className="aurora-orbit-ring pointer-events-none absolute inset-[-2px] rounded-full"
               >
-                <span className="absolute top-0 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-[#4DE1FF] shadow-[0_0_8px_#4DE1FF]" />
+                <span className="absolute top-0 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-[#00E5FF] shadow-[0_0_8px_#00E5FF]" />
               </span>
             )}
           </button>
+        </div>
 
+        {/* Exact Centre Group: prev / scratch / play-pause (largest, on page centerline) / stop / next */}
+        <div className="flex items-center justify-center gap-1.5 sm:gap-2.5">
           <button
             id="btn-prev"
             type="button"
             aria-label="Previous Track"
             title="Previous Track"
+            onPointerMove={handleGlassBeadPointerMove}
             onClick={() => {
               triggerButtonHaptic(effectiveLowPower);
               onPrevious();
             }}
-            className="w-8 h-8 rounded-full bg-white/[0.05] border border-white/[0.12] text-[#EAF2FF] hover:border-[#4DE1FF]/60 flex items-center justify-center transition-colors cursor-pointer"
+            className="aurora-glass-bead relative w-9 h-9 rounded-full text-[#EAF2FF] flex items-center justify-center cursor-pointer"
           >
-            <SkipBack strokeWidth={1.75} className="w-3.5 h-3.5" />
+            <SkipBack strokeWidth={1.75} className="relative z-10 w-3.5 h-3.5" />
           </button>
-        </div>
 
-        {/* Center: Time-Shear + Morphing Play/Pause + Stop + Next */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
           <button
             id="btn-scratch-turntable"
             type="button"
             aria-label="Time-Shear"
             title="Time-Shear (brief holo-ring counter-rotation + audio stutter)"
             data-time-shear-active={isTimeShearActive ? 'true' : 'false'}
+            onPointerMove={handleGlassBeadPointerMove}
             onClick={handleTimeShear}
-            className={`h-8 px-2.5 rounded-full border flex items-center gap-1 font-mono font-extralight text-[10px] tracking-[0.08em] uppercase transition-colors cursor-pointer ${
+            className={`aurora-glass-bead relative w-9 h-9 rounded-full flex items-center justify-center cursor-pointer ${
               isTimeShearActive
-                ? 'bg-[#9D7CFF]/25 border-[#9D7CFF] text-[#EAF2FF]'
-                : 'bg-white/[0.05] border-white/[0.14] text-[#9D7CFF] hover:border-[#9D7CFF]/70 hover:text-[#EAF2FF]'
+                ? 'aurora-glass-bead--active-cyan text-[#EAF2FF]'
+                : 'text-[#00E5FF] hover:text-[#EAF2FF]'
             }`}
           >
-            <Sparkles strokeWidth={1.75} className="w-3 h-3" />
-            <span className="hidden sm:inline">Shear</span>
+            <Sparkles strokeWidth={1.75} className="relative z-10 w-3.5 h-3.5" />
           </button>
 
           <button
@@ -1417,6 +1147,7 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = React.memo(({
             aria-pressed={isPlaying}
             aria-label={isPlaying ? 'Pause' : 'Play'}
             title={isPlaying ? 'Pause' : 'Play'}
+            onPointerMove={handleGlassBeadPointerMove}
             onClick={() => {
               triggerButtonHaptic(effectiveLowPower);
               if (!isPlaying) {
@@ -1424,21 +1155,19 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = React.memo(({
               }
               onTogglePlay();
             }}
-            style={{
-              boxShadow: isPlaying ? `0 0 18px ${auroraHexToRgba(primaryHex, 0.45)}` : undefined,
-              borderColor: isPlaying ? primaryHex : 'rgba(255,255,255,0.28)',
-            }}
-            className="relative w-10 h-10 rounded-full bg-white/[0.12] border text-[#EAF2FF] flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
+            className={`aurora-glass-bead aurora-glass-bead--hero relative w-11 h-11 sm:w-12 sm:h-12 rounded-full text-[#EAF2FF] flex items-center justify-center cursor-pointer ${
+              isPlaying ? 'aurora-glass-bead--active-cyan' : ''
+            }`}
           >
             <Play
-              strokeWidth={1.75}
-              className={`absolute w-4 h-4 fill-current translate-x-[1px] transition-[opacity,transform] duration-200 ${
+              strokeWidth={1.85}
+              className={`relative z-10 w-4 h-4 sm:w-5 sm:h-5 fill-current translate-x-[1px] transition-[opacity,transform] duration-200 ${
                 isPlaying ? 'opacity-0 scale-50' : 'opacity-100 scale-100'
               }`}
             />
             <Pause
-              strokeWidth={1.75}
-              className={`absolute w-4 h-4 fill-current transition-[opacity,transform] duration-200 ${
+              strokeWidth={1.85}
+              className={`absolute z-10 w-4 h-4 sm:w-5 sm:h-5 fill-current transition-[opacity,transform] duration-200 ${
                 isPlaying ? 'opacity-100 scale-100' : 'opacity-0 scale-50'
               }`}
             />
@@ -1449,14 +1178,15 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = React.memo(({
             type="button"
             aria-label="Stop Playback"
             title="Stop"
+            onPointerMove={handleGlassBeadPointerMove}
             onClick={() => {
               triggerButtonHaptic(effectiveLowPower);
               retroAudio.triggerAuroraStopCue();
               onStop();
             }}
-            className="w-8 h-8 rounded-full bg-white/[0.05] border border-white/[0.12] text-[#EAF2FF] hover:border-[#FFB24D]/70 hover:text-[#FFB24D] flex items-center justify-center transition-colors cursor-pointer"
+            className="aurora-glass-bead relative w-9 h-9 rounded-full text-[#EAF2FF] hover:text-[#FF9A3C] flex items-center justify-center cursor-pointer"
           >
-            <Square strokeWidth={1.75} className="w-3.5 h-3.5" />
+            <Square strokeWidth={1.75} className="relative z-10 w-3.5 h-3.5" />
           </button>
 
           <button
@@ -1464,18 +1194,19 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = React.memo(({
             type="button"
             aria-label="Next Track"
             title="Next Track"
+            onPointerMove={handleGlassBeadPointerMove}
             onClick={() => {
               triggerButtonHaptic(effectiveLowPower);
               onNext();
             }}
-            className="w-8 h-8 rounded-full bg-white/[0.05] border border-white/[0.12] text-[#EAF2FF] hover:border-[#4DE1FF]/60 flex items-center justify-center transition-colors cursor-pointer"
+            className="aurora-glass-bead relative w-9 h-9 rounded-full text-[#EAF2FF] flex items-center justify-center cursor-pointer"
           >
-            <SkipForward strokeWidth={1.75} className="w-3.5 h-3.5" />
+            <SkipForward strokeWidth={1.75} className="relative z-10 w-3.5 h-3.5" />
           </button>
         </div>
 
-        {/* Right: Repeat Pill with 2s Orbiting Dot + RPM Harmonic Toggle */}
-        <div className="flex items-center gap-1.5">
+        {/* Far Right: Repeat Glass Bead (Note: #btn-rpm-toggle removed from this theme only) */}
+        <div className="flex items-center justify-end">
           <button
             id="btn-repeat"
             type="button"
@@ -1483,39 +1214,26 @@ export const AuroraDeck: React.FC<AuroraDeckProps> = React.memo(({
             data-pressed={repeatOne ? 'true' : 'false'}
             aria-label="Repeat Track"
             title="Toggle Repeat"
+            onPointerMove={handleGlassBeadPointerMove}
             onClick={() => {
               triggerButtonHaptic(effectiveLowPower);
               onToggleRepeatOne();
             }}
-            className={`relative w-8 h-8 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
+            className={`aurora-glass-bead relative w-9 h-9 rounded-full flex items-center justify-center cursor-pointer ${
               repeatOne
-                ? 'bg-white/[0.12] border-[#9D7CFF]/70 text-[#9D7CFF]'
-                : 'bg-white/[0.04] border-white/[0.12] text-[#8E9AB8] hover:text-[#EAF2FF]'
+                ? 'aurora-glass-bead--active-magenta text-[#FF2E88]'
+                : 'text-[#8E9AB8] hover:text-[#EAF2FF]'
             }`}
           >
-            <Repeat1 strokeWidth={1.75} className="w-3.5 h-3.5" />
+            <Repeat1 strokeWidth={1.75} className="relative z-10 w-3.5 h-3.5" />
             {repeatOne && (
               <span
                 aria-hidden="true"
                 className="aurora-orbit-ring pointer-events-none absolute inset-[-2px] rounded-full"
               >
-                <span className="absolute top-0 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-[#9D7CFF] shadow-[0_0_8px_#9D7CFF]" />
+                <span className="absolute top-0 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-[#FF2E88] shadow-[0_0_8px_#FF2E88]" />
               </span>
             )}
-          </button>
-
-          <button
-            id="btn-rpm-toggle"
-            type="button"
-            aria-label={`Speed ${rpm} RPM`}
-            title={`Toggle Hologram Spin (${rpm} / ${rpm === 33 ? 45 : 33})`}
-            onClick={() => {
-              triggerButtonHaptic(effectiveLowPower);
-              onChangeRpm(rpm === 33 ? 45 : 33);
-            }}
-            className="h-8 px-2 rounded-full bg-white/[0.05] border border-white/[0.14] font-mono font-extralight text-[10px] tabular-nums text-[#8E9AB8] hover:text-[#4DE1FF] hover:border-[#4DE1FF]/50 transition-colors cursor-pointer"
-          >
-            {rpm}
           </button>
         </div>
       </div>

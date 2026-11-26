@@ -1844,6 +1844,7 @@ export default function App() {
   return (
     <div
       data-theme={activeTheme.id}
+      data-layout-locked={isCassetteMobilePortrait ? 'mobile-portrait' : undefined}
       data-hide-box-art={hideBoxArt ? 'true' : 'false'}
       data-theme-primary={isAuroraTheme ? auroraAccents.primaryHex : themePalette.primaryHex}
       data-low-power={lowPowerMode ? 'true' : 'false'}
@@ -1853,6 +1854,8 @@ export default function App() {
       data-spotify-audio-muted={isTvFullscreen ? 'true' : 'false'}
       data-spotify-audio-playing={isPlaying && !isTvFullscreen ? 'true' : 'false'}
       className={`app-viewport-shell relative ${
+        activeTheme.id === 'cassette-deck' ? 'cassette-theme-root ' : ''
+      }${
         isCassetteMobilePortrait ? 'cassette-mobile-portrait-shell ' : ''
       }${
         isAuroraTheme

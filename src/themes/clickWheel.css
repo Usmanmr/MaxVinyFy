@@ -317,13 +317,42 @@
   );
 }
 
-[data-theme="click-wheel"] .cw-chassis-gen3-black .cw-top-gloss-sheet {
+[data-theme="click-wheel"] .cw-chassis-gen3-black .cw-top-gloss-sheet,
+[data-theme="click-wheel"] .cw-chassis-classic-black-red .cw-top-gloss-sheet {
   background: linear-gradient(
     158deg,
     rgba(255, 255, 255, 0.12) 0%,
     rgba(255, 255, 255, 0.025) 52%,
     rgba(255, 255, 255, 0) 100%
   );
+}
+
+/* Classic Black & Red Special Edition (U2 Edition): Anodized Matte-Satin Jet Black Faceplate */
+[data-theme="click-wheel"] .cw-chassis-classic-black-red {
+  background-color: #141517;
+  background-image:
+    radial-gradient(
+      ellipse at 28% 14%,
+      rgba(255, 255, 255, 0.14) 0%,
+      rgba(255, 255, 255, 0.03) 42%,
+      transparent 72%
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.012) 0px,
+      rgba(255, 255, 255, 0.012) 1px,
+      rgba(0, 0, 0, 0.032) 1px,
+      rgba(0, 0, 0, 0.032) 2px
+    ),
+    linear-gradient(155deg, #222326 0%, #141517 48%, #0C0D0F 100%);
+  border: 1.5px solid #2A2D33;
+  box-shadow:
+    0 0 0 1.5px #B8BEC8,
+    0 0 0 2.8px #383C44,
+    inset 0 1px 1px rgba(255, 255, 255, 0.16),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.8),
+    0 28px 56px rgba(0, 0, 0, 0.58),
+    0 10px 22px rgba(0, 0, 0, 0.36);
 }
 
 /* ==========================================================================
@@ -431,6 +460,17 @@
     0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
+/* Iconic Crimson Red Click Wheel (Black & Red Special Edition) */
+[data-theme="click-wheel"] .cw-wheel-ring-red {
+  background-color: #B8141E;
+  background-image: radial-gradient(circle at 38% 32%, #D9232E 0%, #B8141E 60%, #8C0D15 100%);
+  border: 1px solid rgba(0, 0, 0, 0.7);
+  box-shadow:
+    inset 0 1.5px 3px rgba(255, 190, 195, 0.26),
+    inset 0 -2px 5px rgba(42, 4, 7, 0.84),
+    0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
 /* Gen 1 Mechanical Rotating Scroll Disc: Tactile Concentric Grooves + 4 Crescent Buttons */
 [data-theme="click-wheel"] .cw-gen1-crescent-ring {
   background: radial-gradient(circle at 50% 35%, #FFFFFF 0%, #F0F2F6 68%, #DFE3EA 100%);
@@ -488,6 +528,17 @@
     inset 0 2.5px 6px rgba(0, 0, 0, 0.92),
     inset 0 -1px 1px rgba(255, 255, 255, 0.08),
     0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* Jet Black Center Select Button (Black & Red Special Edition) */
+[data-theme="click-wheel"] .cw-center-select-btn-black-red {
+  background-color: #1A1B1E;
+  background-image: linear-gradient(145deg, #27282C 0%, #121315 100%);
+  border: 1px solid rgba(0, 0, 0, 0.78);
+  box-shadow:
+    inset 0 1.5px 3px rgba(255, 255, 255, 0.09),
+    inset 0 -2px 5px rgba(0, 0, 0, 0.92),
+    0 0 0 1px rgba(0, 0, 0, 0.65);
 }
 
 [data-theme="click-wheel"] .cw-center-select-btn:active,
@@ -880,4 +931,134 @@
   padding: 16px;
   transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1), transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
+
+/* ==========================================================================
+   PART 2 & PART 3: MOBILE VERTICAL 3-ROW ZERO-CLIPPING STAGE & SMART TOOLTIPS
+   ========================================================================== */
+
+[data-theme="click-wheel"] .ipod-mobile-portrait-stage {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: 100vw;
+  overflow: hidden;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 6px);
+  padding-left: 2px;
+  padding-right: 2px;
+  padding-bottom: 4px;
+  box-sizing: border-box;
+  justify-items: center;
+  align-items: stretch;
+  gap: 0px;
+}
+
+[data-theme="click-wheel"] .ipod-mobile-portrait-row1 {
+  flex-shrink: 0;
+  max-height: 33dvh;
+  margin-bottom: 0;
+  padding-bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+[data-theme="click-wheel"] .ipod-mobile-portrait-row2,
+[data-theme="click-wheel"] .ipod-mobile-portrait-middle-row {
+  container-type: size;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 5px 6px 6px 6px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+[data-theme="click-wheel"] .ipod-mobile-portrait-row2 .cw-docked-dropping,
+[data-theme="click-wheel"] .ipod-mobile-portrait-row2 .cw-docked-lean {
+  animation: none !important;
+}
+
+[data-theme="click-wheel"] .ipod-mobile-portrait-row2 .ipod-mobile-chassis-standard,
+[data-theme="click-wheel"] .ipod-mobile-portrait-row2 #cw-player-chassis[data-cw-gen="gen1"],
+[data-theme="click-wheel"] .ipod-mobile-portrait-row2 #cw-player-chassis[data-cw-gen="gen2"],
+[data-theme="click-wheel"] .ipod-mobile-portrait-row2 #cw-player-chassis[data-cw-gen="gen3"] {
+  height: min(calc(100cqh - 11px), calc((100cqw - 120px) / 0.608)) !important;
+  width: min(calc((100cqh - 11px) * 0.608), calc(100cqw - 120px)) !important;
+  aspect-ratio: 0.608 / 1 !important;
+  max-height: calc(100cqh - 11px) !important;
+  flex-shrink: 0 !important;
+}
+
+[data-theme="click-wheel"] .ipod-mobile-portrait-row2 .ipod-mobile-chassis-nano,
+[data-theme="click-wheel"] .ipod-mobile-portrait-row2 #cw-player-chassis[data-cw-gen="nano"] {
+  height: min(calc(100cqh - 11px), calc((100cqw - 120px) / 0.43)) !important;
+  width: min(calc((100cqh - 11px) * 0.43), calc(100cqw - 120px)) !important;
+  aspect-ratio: 0.43 / 1 !important;
+  max-height: calc(100cqh - 11px) !important;
+  flex-shrink: 0 !important;
+}
+
+[data-theme="click-wheel"] .ipod-mobile-portrait-row2 .cw-screen-aperture {
+  width: 87.5% !important;
+}
+
+[data-theme="click-wheel"] .ipod-mobile-portrait-row2 #cw-player-chassis[data-cw-gen="nano"] .cw-screen-aperture {
+  width: 90% !important;
+}
+
+/* Left & Right Translucent Apple-Glass Smart Tooltips */
+[data-theme="click-wheel"] .cw-smart-tooltip-card {
+  max-width: 56px;
+  width: 54px;
+  padding: 6px 4px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  color: #2C2C2E;
+  font-size: 8.5px;
+  font-weight: 600;
+  line-height: 1.24;
+  text-align: center;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06);
+  pointer-events: none;
+  z-index: 15;
+  transition: opacity 260ms ease;
+}
+
+@keyframes cwSmartChevronBreathe {
+  0%, 100% {
+    transform: translateY(-2px);
+  }
+  50% {
+    transform: translateY(2px);
+  }
+}
+
+@keyframes cwSmartDoubleTapPulse {
+  0%, 100% {
+    transform: scale(0.92);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+}
+
+[data-theme="click-wheel"] .cw-smart-chevron-breathe {
+  animation: cwSmartChevronBreathe 2.1s ease-in-out infinite;
+}
+
+[data-theme="click-wheel"] .cw-smart-ripple-pulse {
+  animation: cwSmartDoubleTapPulse 1.9s ease-in-out infinite;
+}
+
 

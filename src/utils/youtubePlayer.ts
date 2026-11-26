@@ -1,8 +1,9 @@
 export const VERIFIED_EMBED_SAFE_VISUALIZER_IDS = [
-  'jfKfPfyJRdk',
-  '5qap5aO4i9A',
-  'DWcJFNfaw9c',
+  'M7lc1UVf-VE',
   '4xDzrJKXOOY',
+  'DWcJFNfaw9c',
+  '5qap5aO4i9A',
+  'jfKfPfyJRdk',
 ] as const;
 
 const YOUTUBE_ID_EXACT_REGEX = /^[a-zA-Z0-9_-]{11}$/;

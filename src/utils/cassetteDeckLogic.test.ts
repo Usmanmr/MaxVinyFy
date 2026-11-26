@@ -244,7 +244,8 @@ test('12-segment LED meter helpers map inactive state to 0 and boombox green/amb
   assert.equal(getCassetteLedSegmentSpec(10).zone, 'red');
 });
 
-test('getCassetteSpineStripeColor and extractCassetteSpinePaletteFromPixels compute accessible ink and cream fallback', () => {
+test('getCassetteSpineStripeColor and extractCassetteSpinePaletteFromPixels compute accessible ink, rgbTriplet, and curated fallback', async () => {
+  const { getCuratedCassetteShellFallbackPalette } = await import('./cassetteDeckLogic');
   const seen = CASSETTE_SPINE_STRIPE_COLORS.map((_, idx) => getCassetteSpineStripeColor(idx));
   assert.equal(new Set(seen).size, CASSETTE_SPINE_STRIPE_COLORS.length);
 
@@ -254,12 +255,31 @@ test('getCassetteSpineStripeColor and extractCassetteSpinePaletteFromPixels comp
   );
   assert.equal(darkPalette.isDarkSurface, true);
   assert.equal(darkPalette.inkHex, '#F7F5EE');
+  assert.match(darkPalette.rgbTriplet, /^\d+, \d+, \d+$/);
+
+  const fallbackA = getCuratedCassetteShellFallbackPalette('track-alpha');
+  const fallbackB = getCuratedCassetteShellFallbackPalette('track-beta');
+  assert.match(fallbackA.baseHex, /^#[0-9A-F]{6}$/);
+  assert.match(fallbackA.rgbTriplet, /^\d+, \d+, \d+$/);
+  assert.notEqual(fallbackA.baseHex, '#F25C05');
+  assert.notEqual(fallbackB.baseHex, '#F25C05');
 });
 
-test('splitPlaylistIntoOrganizerColumns, tunerDialRatioToSeekSec, and computeCassetteBoxDimensions work accurately', () => {
+test('splitPlaylistIntoOrganizerColumns, splitPlaylistIntoEvenOddColumns, tunerDialRatioToSeekSec, and computeCassetteBoxDimensions work accurately', async () => {
+  const { splitPlaylistIntoEvenOddColumns } = await import('./cassetteDeckLogic');
   const odd = splitPlaylistIntoOrganizerColumns(['a', 'b', 'c', 'd', 'e']);
   assert.equal(odd.leftColumn.length, 3);
   assert.equal(odd.rightColumn.length, 2);
+
+  const evenOdd = splitPlaylistIntoEvenOddColumns(['t0', 't1', 't2', 't3', 't4', 't5']);
+  assert.deepEqual(
+    evenOdd.leftColumn.map((e) => e.trackIndex),
+    [0, 2, 4]
+  );
+  assert.deepEqual(
+    evenOdd.rightColumn.map((e) => e.trackIndex),
+    [1, 3, 5]
+  );
 
   assert.equal(tunerDialRatioToSeekSec(0.5, 200), 100);
   assert.equal(stepSeekSecFromTuningKnobDelta(60, 300, 60), 120);
@@ -314,8 +334,12 @@ test('CASSETTE_5BAND_EQ_SPECS, computeBassSpeakerPulseScale (1.0 to 1.08 dust ca
   assert.ok(activeEqPeaks.every((lvl) => lvl > 0 && lvl <= 1));
 });
 
-test('getMirroredUpperAuxiliarySpeakers enforces outer larger / inner exact 50% mirrored pair and WTB-732 rack/EQ specs', async () => {
-  const { computeUpperDualRoundSpeakerPairMetrics } = await import('./cassetteDeckLogic');
+test('getMirroredUpperAuxiliarySpeakers enforces outer larger / inner exact 50% mirrored pair and 2x mobile landscape scaling', async () => {
+  const {
+    computeUpperDualRoundSpeakerPairMetrics,
+    MOBILE_HORIZONTAL_BASE_AUX_OUTER_PX,
+    MOBILE_HORIZONTAL_BASE_AUX_INNER_PX,
+  } = await import('./cassetteDeckLogic');
   const leftPair = getMirroredUpperAuxiliarySpeakers('left');
   const rightPair = getMirroredUpperAuxiliarySpeakers('right');
 
@@ -331,12 +355,16 @@ test('getMirroredUpperAuxiliarySpeakers enforces outer larger / inner exact 50% 
   const deskAux = computeUpperDualRoundSpeakerPairMetrics(150, false, false);
   const deskLaptopAux = computeUpperDualRoundSpeakerPairMetrics(150, false, true);
   const mobAux = computeUpperDualRoundSpeakerPairMetrics(110, true, false);
+  const landscapeAux = computeUpperDualRoundSpeakerPairMetrics(110, false, false, true);
   assert.equal(deskAux.innerToOuterRatio, 0.5);
-  assert.equal(deskLaptopAux.innerToOuterRatio, 0.5);
+  assert.equal(deskLaptopAux.innerToOuterRatio, 1.5);
   assert.equal(mobAux.innerToOuterRatio, 0.5);
+  assert.equal(landscapeAux.innerToOuterRatio, 0.5);
   assert.equal(deskAux.innerDiameterPx, deskAux.outerDiameterPx * 0.5);
-  assert.equal(deskLaptopAux.innerDiameterPx, deskLaptopAux.outerDiameterPx * 0.5);
+  assert.equal(deskLaptopAux.innerDiameterPx, deskLaptopAux.outerDiameterPx * 0.5 * 3);
   assert.equal(mobAux.innerDiameterPx, mobAux.outerDiameterPx * 0.5);
+  assert.equal(landscapeAux.outerDiameterPx, MOBILE_HORIZONTAL_BASE_AUX_OUTER_PX * 2);
+  assert.equal(landscapeAux.innerDiameterPx, MOBILE_HORIZONTAL_BASE_AUX_INNER_PX * 2);
   assert.ok(
     deskLaptopAux.outerDiameterPx >= Math.round(deskAux.outerDiameterPx * 1.2) &&
       deskLaptopAux.outerDiameterPx <= Math.round(deskAux.outerDiameterPx * 1.32)

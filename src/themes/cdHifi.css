@@ -15,160 +15,170 @@
   --font-display: 'Orbitron', 'Rajdhani', 'Inter', sans-serif;
   --font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
   --font-mono: 'Share Tech Mono', 'JetBrains Mono', monospace;
-  --cd-silver-top: #E2E6EC;
-  --cd-silver-mid: #C4C9D2;
-  --cd-silver-bot: #949BA6;
-  --cd-gunmetal: #1C2026;
-  --cd-piano-black: #0B0D11;
-  --cd-vfd-cyan: #00F0FF;
+  --cd-silver-top: #E2E6EB;
+  --cd-silver-mid: #C2C7CE;
+  --cd-silver-bot: #9399A2;
+  --cd-gunmetal: #4A4E55;
+  --cd-piano-black: #090B0E;
+  --cd-vfd-cyan: #5CE1E6;
   --cd-vfd-amber: #FF9F0A;
   --cd-vfd-red: #FF3B30;
-  --cd-kevlar-blue: #1D4ED8;
+  --cd-emerald: #22C55E;
   --theme-shell-bg: #0D1015;
   --theme-shell-text: #F1F5F9;
 }
 
-/* 1. Sculpted Machined Brushed-Aluminum Speaker Front Baffle (#D4D7DC to #AEB3BA) */
+/* ==========================================================================
+   1. Sony Hi-Fi Gunmetal Titanium Enclosures & Satin-Silver Accents (Part 3)
+   ========================================================================== */
+
+/* Metallic Gunmetal Titanium Grey Speaker Cabinet (#8A9098 -> #636870 -> #4A4E55 -> #3B3E44) */
 [data-theme="cd-hifi"] .cd-speaker-silver-baffle {
-  background-color: #C8CDD6;
+  background-color: #4A4E55;
   background-image:
     repeating-linear-gradient(
       180deg,
-      rgba(255, 255, 255, 0.14) 0px,
-      rgba(255, 255, 255, 0.14) 1px,
-      rgba(15, 23, 42, 0.06) 1px,
-      rgba(15, 23, 42, 0.06) 2px
+      rgba(255, 255, 255, 0.06) 0px,
+      rgba(255, 255, 255, 0.06) 1px,
+      rgba(0, 0, 0, 0.08) 1px,
+      rgba(0, 0, 0, 0.08) 2px
     ),
     linear-gradient(
       135deg,
-      rgba(255, 255, 255, 0.35) 0%,
-      rgba(255, 255, 255, 0.04) 42%,
-      rgba(15, 23, 42, 0.12) 68%,
-      rgba(255, 255, 255, 0.22) 100%
+      rgba(255, 255, 255, 0.18) 0%,
+      rgba(255, 255, 255, 0.02) 42%,
+      rgba(11, 12, 15, 0.24) 68%,
+      rgba(255, 255, 255, 0.12) 100%
     ),
-    linear-gradient(180deg, #E2E6ED 0%, #C8CDD6 48%, #A7ADB8 100%);
-  border: 1.5px solid #6E7682;
+    linear-gradient(180deg, #8A9098 0%, #636870 28%, #4A4E55 68%, #3B3E44 100%);
+  border: 1.5px solid #2A2E35;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.92),
-    inset 1px 0 0 rgba(255, 255, 255, 0.62),
-    inset -1px 0 0 rgba(30, 41, 59, 0.38),
-    inset 0 -3px 6px rgba(15, 23, 42, 0.45),
-    0 14px 30px rgba(0, 0, 0, 0.72);
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.48),
+    inset 1px 0 0 rgba(255, 255, 255, 0.32),
+    inset -1px 0 0 rgba(15, 23, 42, 0.55),
+    inset 0 -3px 8px rgba(11, 12, 15, 0.65),
+    0 14px 30px rgba(0, 0, 0, 0.78);
 }
 
-/* Vertical Architectural Side Pilasters on Speaker Enclosures */
+/* Sculpted Lighter Satin-Silver Side Shoulder Bevels (#B8BEC6 -> #7C828A) */
 [data-theme="cd-hifi"] .cd-speaker-side-pilaster {
   background: linear-gradient(
-    90deg,
-    #B8BDC6 0%,
-    #E2E6EC 42%,
-    #9FA6B0 85%,
-    #787F8A 100%
+    180deg,
+    #D6DBE2 0%,
+    #B8BEC6 36%,
+    #959CA5 72%,
+    #7C828A 100%
   );
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.75),
-    0 0 4px rgba(0, 0, 0, 0.35);
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset -1px 0 0 rgba(28, 31, 36, 0.45),
+    0 0 5px rgba(0, 0, 0, 0.42);
 }
 
-/* Upper Rectangular Recessed Horn-Loaded Tweeter Waveguide (Top 26%) */
+/* Upper Dual-Driver Sculpted Tapered Satin-Silver Fascia & Deep Black Side Cutouts (#0B0C0F) */
 [data-theme="cd-hifi"] .cd-horn-waveguide {
-  background:
-    radial-gradient(ellipse 68% 62% at 50% 50%, #090C11 0%, #161B24 44%, #8B929E 78%, #CFD4DC 100%);
-  border: 1.5px solid #5B626E;
+  background: linear-gradient(180deg, #0B0C0F 0%, #14171D 50%, #090A0D 100%);
+  border: 1.5px solid #2A2E35;
   box-shadow:
-    inset 0 5px 12px rgba(0, 0, 0, 0.88),
-    inset 0 -2px 5px rgba(255, 255, 255, 0.35),
-    0 1px 0 rgba(255, 255, 255, 0.75);
+    inset 0 5px 12px rgba(0, 0, 0, 0.95),
+    0 1px 0 rgba(255, 255, 255, 0.32);
 }
 
-/* Raised Multi-Stepped Chrome/Silver Outer Woofer Bezel */
+[data-theme="cd-hifi"] .cd-satin-silver-fascia-blade {
+  background: linear-gradient(160deg, #E2E6EB 0%, #C2C7CE 48%, #9399A2 100%);
+  border: 1px solid #636870;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 3px 8px rgba(0, 0, 0, 0.75);
+}
+
+/* Satin-Silver Outer Woofer Bezel (#D6DBE0 -> #9CA2AA) */
 [data-theme="cd-hifi"] .cd-woofer-chrome-bezel {
-  background: conic-gradient(
-    from 135deg,
-    #F8FAFC 0deg,
-    #AEB4BE 55deg,
-    #FFFFFF 115deg,
-    #6B7280 180deg,
-    #E5E7EB 245deg,
-    #9CA3AF 310deg,
-    #F8FAFC 360deg
-  );
-  border: 2px solid #4B5563;
+  background: linear-gradient(160deg, #E2E6EB 0%, #D6DBE0 28%, #C2C7CE 54%, #9CA2AA 100%);
+  border: 2px solid #2A2E35;
   box-shadow:
     inset 0 2px 3px rgba(255, 255, 255, 0.92),
-    inset 0 -2px 4px rgba(15, 23, 42, 0.65),
-    0 8px 18px rgba(0, 0, 0, 0.75);
+    inset 0 -2px 4px rgba(15, 23, 42, 0.68),
+    0 8px 18px rgba(0, 0, 0, 0.78);
 }
 
-/* Blue Woven Kevlar Woofer Diaphragm with Radial Weave Texture */
+/* Dark Gunmetal Perforated Mesh Woofer Cone & Bright Silver Concentric Inner Ring */
 [data-theme="cd-hifi"] .cd-kevlar-cone {
-  background:
-    repeating-conic-gradient(
-      from 0deg,
-      rgba(255, 255, 255, 0.07) 0deg 3deg,
-      rgba(0, 0, 0, 0.14) 3deg 6deg
-    ),
+  background-color: #20242C;
+  background-image:
+    radial-gradient(rgba(8, 10, 14, 0.88) 34%, transparent 39%),
+    radial-gradient(rgba(8, 10, 14, 0.88) 34%, transparent 39%),
     radial-gradient(
       circle at 38% 35%,
-      #3B82F6 0%,
-      #1D4ED8 45%,
-      #1E3A8A 78%,
-      #0B1536 100%
+      #434954 0%,
+      #2A2E37 48%,
+      #1B1E24 78%,
+      #0E1014 100%
     );
+  background-size: 5px 5px, 5px 5px, 100% 100%;
+  background-position: 0 0, 2.5px 2.5px, 0 0;
   box-shadow:
-    inset 0 6px 16px rgba(0, 0, 0, 0.82),
-    inset 0 -3px 10px rgba(96, 165, 250, 0.32);
+    inset 0 6px 16px rgba(0, 0, 0, 0.88),
+    inset 0 -2px 8px rgba(226, 230, 235, 0.16);
 }
 
-/* Multi-Layered Machined Brushed-Aluminum Receiver Fascia */
+[data-theme="cd-hifi"] .cd-woofer-inner-silver-ring {
+  border: 2.5px solid #D6DBE0;
+  box-shadow:
+    0 0 8px rgba(226, 230, 235, 0.35),
+    inset 0 0 8px rgba(0, 0, 0, 0.82);
+}
+
+/* Metallic Gunmetal Titanium Central Receiver Chassis (#8A9098 -> #636870 -> #4A4E55 -> #3B3E44) */
 [data-theme="cd-hifi"] .cd-silver-fascia {
-  background-color: #CBD0D9;
+  background-color: #4A4E55;
   background-image:
     repeating-linear-gradient(
       180deg,
-      rgba(255, 255, 255, 0.16) 0px,
-      rgba(255, 255, 255, 0.16) 1px,
-      rgba(15, 23, 42, 0.06) 1px,
-      rgba(15, 23, 42, 0.06) 2px
+      rgba(255, 255, 255, 0.06) 0px,
+      rgba(255, 255, 255, 0.06) 1px,
+      rgba(0, 0, 0, 0.08) 1px,
+      rgba(0, 0, 0, 0.08) 2px
     ),
     linear-gradient(
       135deg,
-      rgba(255, 255, 255, 0.42) 0%,
-      rgba(255, 255, 255, 0.05) 45%,
-      rgba(15, 23, 42, 0.12) 70%,
-      rgba(255, 255, 255, 0.25) 100%
+      rgba(255, 255, 255, 0.2) 0%,
+      rgba(255, 255, 255, 0.03) 45%,
+      rgba(11, 12, 15, 0.24) 70%,
+      rgba(255, 255, 255, 0.12) 100%
     ),
-    linear-gradient(180deg, #EAEEF5 0%, #CBD0D9 46%, #A8AEB9 88%, #8B929E 100%);
-  border: 1.5px solid #646B77;
+    linear-gradient(180deg, #8A9098 0%, #636870 28%, #4A4E55 68%, #3B3E44 100%);
+  border: 1.5px solid #2A2E35;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
-    inset 1px 0 0 rgba(255, 255, 255, 0.65),
-    inset 0 -2px 4px rgba(15, 23, 42, 0.45),
-    0 14px 32px rgba(0, 0, 0, 0.72);
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.52),
+    inset 1px 0 0 rgba(184, 190, 198, 0.45),
+    inset -1px 0 0 rgba(124, 130, 138, 0.45),
+    inset 0 -2px 5px rgba(11, 12, 15, 0.62),
+    0 14px 32px rgba(0, 0, 0, 0.78);
 }
 
 /* Full-Width 7-Band Graphic Equalizer Deck inside Central Receiver */
 [data-theme="cd-hifi"] .cd-full-width-eq-deck {
-  background: linear-gradient(180deg, #070A10 0%, #0E131D 52%, #06080D 100%);
-  border: 1.5px solid #334155;
+  background: linear-gradient(180deg, #090B0E 0%, #12151B 52%, #07090C 100%);
+  border: 1.5px solid #2A2E35;
   box-shadow:
     inset 0 2px 8px rgba(0, 0, 0, 0.95),
-    0 1px 0 rgba(255, 255, 255, 0.68);
+    0 1px 0 rgba(226, 230, 235, 0.35);
 }
 
-/* Smoked Acrylic Vacuum Fluorescent Display (VFD) Window */
+/* Upper Glossy Piano-Black VFD Display Window (#090B0E) with Chrome Inner Trim & Ice-Cyan Readout */
 [data-theme="cd-hifi"] .cd-vfd-window {
-  background: linear-gradient(180deg, #05070B 0%, #090E17 55%, #040609 100%);
-  border: 1.5px solid #2A323F;
+  background: linear-gradient(180deg, #06080B 0%, #090B0E 55%, #050608 100%);
+  border: 1.5px solid #C2C7CE;
   box-shadow:
-    inset 0 3px 10px rgba(0, 0, 0, 0.95),
-    inset 0 0 18px rgba(0, 240, 255, 0.09),
-    0 1px 0 rgba(255, 255, 255, 0.55);
+    inset 0 3px 10px rgba(0, 0, 0, 0.96),
+    inset 0 0 18px rgba(92, 225, 230, 0.14),
+    0 1px 0 rgba(255, 255, 255, 0.48);
 }
 
 [data-theme="cd-hifi"] .cd-vfd-cyan-glow {
-  color: #00F0FF;
-  text-shadow: 0 0 8px rgba(0, 240, 255, 0.72);
+  color: #5CE1E6;
+  text-shadow: 0 0 8px rgba(92, 225, 230, 0.75);
 }
 
 [data-theme="cd-hifi"] .cd-vfd-amber-glow {
@@ -176,55 +186,58 @@
   text-shadow: 0 0 8px rgba(255, 159, 10, 0.75);
 }
 
-/* Brushed-Silver Tactile Rocker Button (2 Rows of 3 Below VFD) */
+/* Sculpted Satin-Silver Tactile Rocker Button (#E2E6EB -> #C2C7CE -> #9399A2) */
 [data-theme="cd-hifi"] .cd-silver-rocker-btn {
-  background: linear-gradient(180deg, #F8FAFC 0%, #D4D8DF 48%, #9CA3AF 100%);
-  border: 1px solid #374151;
+  background: linear-gradient(160deg, #E2E6EB 0%, #C2C7CE 48%, #9399A2 100%);
+  border: 1px solid #2A2E35;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 2px 3px rgba(0, 0, 0, 0.65);
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 2px 3px rgba(0, 0, 0, 0.68);
 }
 
-/* Oversized Spun-Aluminum Master Volume Knob & Deep Matte-Black Recessed Well */
+/* Oversized Satin-Silver Master Volume Knob Recessed into Glossy Dark-Charcoal Well (#181A1F) */
 [data-theme="cd-hifi"] .cd-master-volume-well {
-  background: radial-gradient(circle at 50% 50%, #06080C 0%, #0E1219 72%, #1E2430 100%);
-  border: 2px solid #4B5563;
+  background: radial-gradient(circle at 50% 50%, #121418 0%, #181A1F 68%, #252932 100%);
+  border: 2px solid #9399A2;
   box-shadow:
     inset 0 5px 14px rgba(0, 0, 0, 0.96),
-    0 1px 0 rgba(255, 255, 255, 0.65);
+    0 1px 0 rgba(255, 255, 255, 0.45);
 }
 
 [data-theme="cd-hifi"] .cd-master-volume-knob {
-  background: conic-gradient(
-    from 35deg,
-    #F1F5F9 0deg,
-    #94A3B8 60deg,
-    #E2E8F0 120deg,
-    #64748B 180deg,
-    #F8FAFC 240deg,
-    #94A3B8 300deg,
-    #F1F5F9 360deg
-  );
+  background:
+    linear-gradient(160deg, #E2E6EB 0%, #C2C7CE 48%, #9399A2 100%),
+    conic-gradient(
+      from 35deg,
+      #F1F5F9 0deg,
+      #9399A2 60deg,
+      #E2E6EB 120deg,
+      #737982 180deg,
+      #F8FAFC 240deg,
+      #9399A2 300deg,
+      #F1F5F9 360deg
+    );
   box-shadow:
-    inset 0 1px 2px rgba(255, 255, 255, 0.9),
-    0 6px 14px rgba(0, 0, 0, 0.82);
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.94),
+    0 6px 14px rgba(0, 0, 0, 0.85);
 }
 
-/* Enlarged Smoked-Glass CD Viewing Window on Front of Lower Disc Compartment */
+/* Smoked Dark-Glass Lower CD Viewing Window (rgba(15, 22, 26, 0.78)) with Soft Cool Emerald-Teal Glow */
 [data-theme="cd-hifi"] .cd-smoked-disc-window {
   background:
     linear-gradient(
       135deg,
-      rgba(255, 255, 255, 0.18) 0%,
-      rgba(15, 23, 42, 0.82) 36%,
-      rgba(5, 8, 14, 0.92) 68%,
-      rgba(255, 255, 255, 0.1) 100%
+      rgba(255, 255, 255, 0.14) 0%,
+      rgba(15, 22, 26, 0.78) 38%,
+      rgba(9, 13, 16, 0.88) 72%,
+      rgba(52, 211, 153, 0.18) 100%
     );
-  border: 1.5px solid #475569;
+  border: 1.5px solid #636870;
   box-shadow:
+    inset 0 0 22px rgba(52, 211, 153, 0.24),
     inset 0 4px 14px rgba(0, 0, 0, 0.95),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 2px 8px rgba(0, 0, 0, 0.75);
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 2px 8px rgba(0, 0, 0, 0.78);
 }
 
 /* Polycarbonate Compact Disc with Rainbow Conic Diffraction Gradient */
@@ -251,51 +264,23 @@
     0 4px 14px rgba(0, 0, 0, 0.75);
 }
 
-/* Precision-Lathed Concentric Metallic Grooves & Stepped Chrome Rings */
+/* Precision-Lathed Concentric Metallic Grooves & Stepped Satin-Silver Rings */
 [data-theme="cd-hifi"] .cd-concentric-lathed-ring {
   background-image:
     repeating-radial-gradient(
       circle at 50% 50%,
-      rgba(255, 255, 255, 0.52) 0px,
-      rgba(255, 255, 255, 0.52) 1px,
-      rgba(15, 23, 42, 0.58) 1px,
-      rgba(15, 23, 42, 0.58) 2.5px,
-      rgba(226, 232, 240, 0.35) 2.5px,
-      rgba(226, 232, 240, 0.35) 3.5px
+      rgba(255, 255, 255, 0.48) 0px,
+      rgba(255, 255, 255, 0.48) 1px,
+      rgba(28, 31, 36, 0.56) 1px,
+      rgba(28, 31, 36, 0.56) 2.5px,
+      rgba(226, 230, 235, 0.35) 2.5px,
+      rgba(226, 230, 235, 0.35) 3.5px
     ),
-    conic-gradient(
-      from 125deg,
-      #F8FAFC 0deg,
-      #94A3B8 55deg,
-      #FFFFFF 115deg,
-      #475569 180deg,
-      #E2E8F0 245deg,
-      #64748B 310deg,
-      #F8FAFC 360deg
-    );
+    linear-gradient(160deg, #E2E6EB 0%, #C2C7CE 48%, #9399A2 100%);
   box-shadow:
     inset 0 1.5px 2px rgba(255, 255, 255, 0.92),
     inset 0 -2px 3px rgba(15, 23, 42, 0.78),
     0 6px 14px rgba(0, 0, 0, 0.78);
-}
-
-/* Anodized Brushed-Aluminum Auxiliary Multi-Driver Acoustic Panel */
-[data-theme="cd-hifi"] .cd-aux-speaker-panel {
-  background-color: #B4BCC8;
-  background-image:
-    repeating-linear-gradient(
-      90deg,
-      rgba(255, 255, 255, 0.16) 0px,
-      rgba(255, 255, 255, 0.16) 1px,
-      rgba(15, 23, 42, 0.08) 1px,
-      rgba(15, 23, 42, 0.08) 2px
-    ),
-    linear-gradient(180deg, #D5DCE6 0%, #B8C0CC 52%, #8E96A4 100%);
-  border: 1.5px solid #5B6472;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.88),
-    inset 0 -2px 4px rgba(15, 23, 42, 0.55),
-    0 8px 20px rgba(0, 0, 0, 0.65);
 }
 
 /* ==========================================================================
@@ -310,7 +295,6 @@
     0 14px 32px rgba(0, 0, 0, 0.8);
 }
 
-/* 3D Rotating Tower Scene & Brushed-Aluminum Vertical Spindle Column */
 [data-theme="cd-hifi"] .cd-rotating-tower-scene {
   perspective: 1100px;
 }
@@ -329,7 +313,6 @@
     0 0 18px rgba(0, 0, 0, 0.85);
 }
 
-/* Individual Slotted Clear Polystyrene CD Jewel Case */
 [data-theme="cd-hifi"] .cd-jewel-case-slot {
   background: linear-gradient(
     90deg,
@@ -347,18 +330,17 @@
 }
 
 [data-theme="cd-hifi"] .cd-jewel-case-slot:hover {
-  border-color: rgba(0, 240, 255, 0.72);
+  border-color: rgba(92, 225, 230, 0.72);
 }
 
 [data-theme="cd-hifi"] .cd-jewel-case-slot--active {
-  border-color: #00F0FF;
+  border-color: #5CE1E6;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.55),
-    0 0 14px rgba(0, 240, 255, 0.35),
+    0 0 14px rgba(92, 225, 230, 0.35),
     0 6px 14px rgba(0, 0, 0, 0.8);
 }
 
-/* Ridged Clear Polystyrene Jewel Case Hinge Spine (width: 12px) */
 [data-theme="cd-hifi"] .cd-jewel-ridged-spine {
   width: 12px;
   background:
@@ -374,7 +356,6 @@
     inset -1px 0 0 rgba(0, 0, 0, 0.65);
 }
 
-/* Clear Acrylic Front Cover Reflection (125deg Specular Glare + 1px Bevel Highlights) */
 [data-theme="cd-hifi"] .cd-jewel-acrylic-glare {
   background: linear-gradient(
     125deg,
@@ -387,31 +368,87 @@
 }
 
 /* ==========================================================================
-   3. 2000s Sony Bravia Piano-Black LCD TV & Acrylic Floating Bottom Lip
+   3. Realistic Sony Bravia Floating-Glass TV & Brushed-Silver Side Wings (Part 1)
    ========================================================================== */
-[data-theme="cd-hifi"] .bravia-piano-bezel {
-  background: linear-gradient(160deg, #1E222A 0%, #0B0D12 38%, #050608 75%, #171A21 100%);
-  border: 2px solid #333A45;
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.32),
-    inset 0 -2px 6px rgba(0, 0, 0, 0.9),
-    0 16px 36px rgba(0, 0, 0, 0.85);
+[data-theme="cd-hifi"] .bravia-tv-shell {
+  background: #0D1015;
+  border-radius: 3px;
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.86);
 }
 
-[data-theme="cd-hifi"] .bravia-acrylic-chin {
+/* 1. Wide Brushed-Silver Vertical Side Speaker Wings */
+[data-theme="cd-hifi"] .bravia-silver-side-wing {
+  background-color: #B7BDC5;
+  background-image:
+    radial-gradient(rgba(30, 36, 44, 0.32) 0.75px, transparent 0.85px),
+    linear-gradient(90deg, #CFD4DA 0%, #B7BDC5 55%, #9EA5AE 100%);
+  background-size: 3px 3px, 100% 100%;
+  border-top: 2px solid #E2E6EC;
+  border-bottom: 2px solid #7C828A;
+  box-shadow:
+    inset 1.5px 0 0 rgba(255, 255, 255, 0.9),
+    inset -1.5px 0 0 rgba(42, 46, 53, 0.65),
+    0 2px 8px rgba(0, 0, 0, 0.55);
+}
+
+/* 2. Transparent Floating Glass Outer Frame (Signature Bravia XBR Design) */
+[data-theme="cd-hifi"] .bravia-floating-glass-frame {
   background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.16) 0%,
-    rgba(148, 163, 184, 0.08) 45%,
-    rgba(0, 240, 255, 0.14) 100%
+    135deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(210, 224, 238, 0.08) 50%,
+    rgba(255, 255, 255, 0.18) 100%
   );
-  border-top: 1px solid rgba(255, 255, 255, 0.35);
-  border-bottom: 1px solid rgba(148, 163, 184, 0.45);
-  backdrop-filter: blur(6px);
+  backdrop-filter: blur(1.5px);
+  -webkit-backdrop-filter: blur(1.5px);
+  border-top: 2px solid #D5DAE0;
+  border-bottom: 2px solid #AEB4BC;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.45),
+    inset 1px 0 0 rgba(255, 255, 255, 0.5),
+    inset -1px 0 0 rgba(255, 255, 255, 0.5);
+}
+
+/* 3. Thick Glossy Piano-Black Inner Screen Bezel (#111317 to #090A0D) */
+[data-theme="cd-hifi"] .bravia-inner-black-bezel {
+  background: linear-gradient(160deg, #161920 0%, #111317 45%, #090A0D 100%);
+  border: 1.5px solid #2A303A;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.38),
+    0 6px 18px rgba(0, 0, 0, 0.88),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.92);
+}
+
+/* 4. Bottom-Center Brushed-Silver Horizontal Nameplate Bar */
+[data-theme="cd-hifi"] .bravia-bottom-silver-badge {
+  background: linear-gradient(180deg, #E2E6EB 0%, #C2C7CE 52%, #9399A2 100%);
+  border: 1px solid #6E7580;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+/* 5. Low-Profile Brushed-Silver Tabletop Pedestal Stand & Dark-Silver Center Neck */
+[data-theme="cd-hifi"] .bravia-silver-pedestal-neck {
+  background: linear-gradient(90deg, #525862 0%, #99A0A8 50%, #4A5059 100%);
+  border-left: 1px solid rgba(255, 255, 255, 0.42);
+  border-right: 1px solid rgba(15, 23, 42, 0.72);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.68);
+}
+
+[data-theme="cd-hifi"] .bravia-silver-pedestal-base,
+[data-theme="cd-hifi"] .bravia-pedestal-stand {
+  background: linear-gradient(180deg, #C7CCD2 0%, #99A0A8 75%, #737982 100%);
+  border: 1px solid #636870;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.94),
+    0 6px 14px rgba(0, 0, 0, 0.82);
 }
 
 /* ==========================================================================
-   4. Solid Matte-Black Sony Bravia RMT-TX102U Remote & Unified Receiver Touch Bar
+   4. Solid Matte-Black Sony Bravia RMT-TX102U Remote & Emerald-Lit Silver Touch Bar
    ========================================================================== */
 [data-theme="cd-hifi"] .rmt-tx102u-body,
 .rmt-tx102u-body {
@@ -448,22 +485,23 @@
   box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9);
 }
 
+/* Brushed Satin-Silver Horizontal Touch Bar with Glowing Emerald-Green (#22C55E / #4ADE80) Accents */
 [data-theme="cd-hifi"] .cd-touch-bar-strip {
-  background: linear-gradient(180deg, #191E28 0%, #0E121A 55%, #07090D 100%);
-  border: 1px solid #334155;
+  background: linear-gradient(180deg, #D5DAE0 0%, #AEB4BE 48%, #7C828A 100%);
+  border: 1.5px solid #22C55E;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    inset 0 -1px 3px rgba(0, 0, 0, 0.9),
-    0 2px 6px rgba(0, 0, 0, 0.55);
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    0 0 9px rgba(34, 197, 94, 0.34),
+    0 2px 6px rgba(0, 0, 0, 0.65);
 }
 
 [data-theme="cd-hifi"] .cd-touch-bar-btn {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(15, 23, 42, 0.5) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(28, 31, 36, 0.18) 100%);
   transition: background 110ms ease, color 110ms ease;
 }
 
 [data-theme="cd-hifi"] .cd-touch-bar-btn:hover {
-  background: linear-gradient(180deg, rgba(0, 240, 255, 0.14) 0%, rgba(15, 23, 42, 0.72) 100%);
+  background: linear-gradient(180deg, rgba(34, 197, 94, 0.28) 0%, rgba(28, 31, 36, 0.34) 100%);
 }
 
 /* Mobile Vertical (max-width: 767px AND orientation: portrait):
@@ -471,9 +509,17 @@
 @media (max-width: 767px) and (orientation: portrait) {
   [data-theme="cd-hifi"] #retro-tv-chassis {
     width: 100% !important;
-    aspect-ratio: 16 / 9 !important;
+    aspect-ratio: 16 / 8.78 !important;
     height: auto !important;
     max-height: 28dvh;
+  }
+
+  [data-theme="cd-hifi"] #bravia-tv-pedestal .bravia-silver-pedestal-neck {
+    height: 5px !important;
+  }
+
+  [data-theme="cd-hifi"] #bravia-tv-pedestal .bravia-silver-pedestal-base {
+    height: 6px !important;
   }
 
   [data-theme="cd-hifi"] #cd-speaker-left,
@@ -496,7 +542,7 @@
 @media (orientation: landscape) and (max-height: 580px) {
   [data-theme="cd-hifi"] #retro-tv-chassis {
     width: 100% !important;
-    aspect-ratio: 16 / 9 !important;
+    aspect-ratio: 16 / 8.78 !important;
     height: auto !important;
   }
 
@@ -513,7 +559,7 @@
   }
 }
 
-[data-theme="cd-hifi"][data-battery-saver="true"] .bravia-acrylic-chin {
+[data-theme="cd-hifi"][data-battery-saver="true"] .bravia-floating-glass-frame {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -521,5 +567,6 @@
 [data-theme="cd-hifi"][data-battery-saver="true"] .vinyl-platter-gpu-spin {
   animation-play-state: paused !important;
 }
+
 
 

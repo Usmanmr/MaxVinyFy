@@ -508,7 +508,7 @@ export function computeExpandedBoomboxStageLayout(
   const safeH = Number.isFinite(containerHeightPx) && containerHeightPx > 120 ? containerHeightPx : 320;
   const targetAspect = 1.58;
   const marginAllSidesPx = 10;
-  const speakerBottomPaddingPx = isCompactLandscape ? 16 : 50;
+  const speakerBottomPaddingPx = isCompactLandscape ? 8 : 50;
   const baseline = computeBoomboxProportionalGeometry(
     safeW,
     safeH,
@@ -518,8 +518,8 @@ export function computeExpandedBoomboxStageLayout(
 
   if (isMobilePortrait) {
     const speakerColW = Math.floor((safeW - 14) / 2);
-    // Reserve horizontal clearance for Left & Right Band 2 flanking Small Aux Speakers (~28px each)
-    const band2SideAuxReservePx = 68;
+    // Reserve horizontal clearance for Left & Right Band 2 flanking Small Aux Speakers (~34px each)
+    const band2SideAuxReservePx = 76;
     const availWooferH = Math.max(60, Math.floor(safeH * 0.30) - 6);
     const basePortraitWoofer = Math.min(
       speakerColW - 12,
@@ -530,10 +530,10 @@ export function computeExpandedBoomboxStageLayout(
 
     const auxPanelWidthPx = 16;
     const maxDoorByWidth = Math.max(185, safeW - auxPanelWidthPx * 2 - band2SideAuxReservePx - 12);
-    const maxDoorHeight = Math.max(105, Math.floor(safeH * 0.42));
+    const maxDoorHeight = Math.max(110, Math.floor(safeH * 0.56));
     const maxDoorByHeight = Math.round(maxDoorHeight * targetAspect);
     const rawTapeW = Math.min(maxDoorByWidth, maxDoorByHeight) - marginAllSidesPx * 2;
-    const cassetteTapeWidthPx = Math.min(250, Math.max(155, rawTapeW));
+    const cassetteTapeWidthPx = Math.min(236, Math.max(155, rawTapeW));
     const cassetteTapeHeightPx = Math.max(96, Math.round(cassetteTapeWidthPx / targetAspect));
     const cassetteDoorWidthPx = cassetteTapeWidthPx + marginAllSidesPx * 2;
     const cassetteDoorHeightPx = cassetteTapeHeightPx + marginAllSidesPx * 2;
@@ -561,24 +561,29 @@ export function computeExpandedBoomboxStageLayout(
   const auxPanelWidthPx = isCompactLandscape ? 18 : 22;
 
   const speakerBayW = Math.floor(safeW * (leftColumnPct / 100)) - 14;
-  // Reserve enough headroom above the lowered woofer for the stacked MirroredDualRoundUpperSpeakers in compact landscape too
-  const speakerBayH = Math.max(66, safeH - speakerBottomPaddingPx - (isCompactLandscape ? 50 : 68));
-  const targetSpeakerPx = Math.round(baseline.speakerDiameterPx * (isCompactLandscape ? 1.32 : 1.55));
-  const speakerDiameterPx = Math.max(
+  // Reserve enough headroom above the lowered woofer for the 2x stacked MirroredDualRoundUpperSpeakers in compact landscape
+  const speakerBayH = Math.max(66, safeH - speakerBottomPaddingPx - (isCompactLandscape ? 88 : 68));
+  const targetSpeakerPx = Math.round(baseline.speakerDiameterPx * (isCompactLandscape ? 1.15 : 1.55));
+  const rawSpeakerDiameterPx = Math.max(
     66,
     Math.min(speakerBayW, speakerBayH, targetSpeakerPx)
   );
+  const speakerDiameterPx = isCompactLandscape
+    ? Math.min(114, rawSpeakerDiameterPx)
+    : rawSpeakerDiameterPx;
 
   const centerColW = Math.floor(safeW * (centerColumnPct / 100)) - 12;
-  const verticalReserve = isCompactLandscape ? 66 : 136;
+  const verticalReserve = isCompactLandscape ? 124 : 136;
   const maxDoorHeight = Math.max(66, safeH - verticalReserve);
   const maxDoorByCenterWidth = Math.max(120, centerColW - auxPanelWidthPx * 2 - 14);
   const maxDoorByStageHeight = Math.round(maxDoorHeight * targetAspect);
 
-  const candidateDoorW = Math.max(
-    baseline.cassetteDoorWidthPx,
-    Math.min(maxDoorByCenterWidth, maxDoorByStageHeight)
-  );
+  const candidateDoorW = isCompactLandscape
+    ? Math.max(146, Math.min(maxDoorByCenterWidth, maxDoorByStageHeight))
+    : Math.max(
+        baseline.cassetteDoorWidthPx,
+        Math.min(maxDoorByCenterWidth, maxDoorByStageHeight)
+      );
   const cassetteTapeWidthPx = Math.max(92, candidateDoorW - marginAllSidesPx * 2);
   const cassetteTapeHeightPx = Math.max(56, Math.round(cassetteTapeWidthPx / targetAspect));
   const cassetteDoorWidthPx = cassetteTapeWidthPx + marginAllSidesPx * 2;
@@ -741,6 +746,7 @@ export function getCassetteSpineStripeColor(index: number): string {
 
 export interface CassetteSpinePalette {
   baseHex: string;
+  rgbTriplet: string;
   inkHex: string;
   subInkHex: string;
   borderHex: string;
@@ -750,12 +756,27 @@ export interface CassetteSpinePalette {
 
 export const DEFAULT_CASSETTE_SPINE_PALETTE: CassetteSpinePalette = {
   baseHex: '#E9E6DA',
+  rgbTriplet: '233, 230, 218',
   inkHex: '#141516',
   subInkHex: '#4E5158',
   borderHex: '#B8B3A4',
   isDarkSurface: false,
   isFallbackCream: true,
 };
+
+export const CURATED_CASSETTE_SHELL_FALLBACK_COLORS: readonly {
+  r: number;
+  g: number;
+  b: number;
+}[] = [
+  { r: 43, g: 91, b: 158 }, // Cobalt Blue
+  { r: 158, g: 43, b: 64 }, // Crimson Berry
+  { r: 36, g: 112, b: 92 }, // Forest Emerald
+  { r: 64, g: 72, b: 142 }, // Deep Indigo
+  { r: 108, g: 54, b: 138 }, // Royal Plum
+  { r: 35, g: 107, b: 125 }, // Teal Slate
+  { r: 58, g: 68, b: 84 }, // Graphite Slate
+] as const;
 
 function channelToLinear(c255: number): number {
   const s = c255 / 255;
@@ -773,6 +794,43 @@ export function computeRelativeLuminance(r: number, g: number, b: number): numbe
 function rgbToHex(r: number, g: number, b: number): string {
   const toHex = (v: number) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`.toUpperCase();
+}
+
+function buildCassettePaletteFromRgb(
+  r: number,
+  g: number,
+  b: number,
+  isFallbackCream = false
+): CassetteSpinePalette {
+  const clampedR = Math.max(0, Math.min(255, Math.round(r)));
+  const clampedG = Math.max(0, Math.min(255, Math.round(g)));
+  const clampedB = Math.max(0, Math.min(255, Math.round(b)));
+  const baseHex = rgbToHex(clampedR, clampedG, clampedB);
+  const relLum = computeRelativeLuminance(clampedR, clampedG, clampedB);
+  const isDarkSurface = relLum < 0.36;
+
+  return {
+    baseHex,
+    rgbTriplet: `${clampedR}, ${clampedG}, ${clampedB}`,
+    inkHex: isDarkSurface ? '#F7F5EE' : '#141516',
+    subInkHex: isDarkSurface ? 'rgba(247, 245, 238, 0.78)' : 'rgba(20, 21, 22, 0.72)',
+    borderHex: isDarkSurface
+      ? rgbToHex(Math.min(255, clampedR + 34), Math.min(255, clampedG + 34), Math.min(255, clampedB + 34))
+      : rgbToHex(Math.max(0, clampedR - 36), Math.max(0, clampedG - 36), Math.max(0, clampedB - 36)),
+    isDarkSurface,
+    isFallbackCream,
+  };
+}
+
+export function getCuratedCassetteShellFallbackPalette(seed?: string | null): CassetteSpinePalette {
+  const cleanSeed = typeof seed === 'string' && seed.trim().length > 0 ? seed.trim() : 'default-shell';
+  let hash = 0;
+  for (let i = 0; i < cleanSeed.length; i += 1) {
+    hash = (hash * 31 + cleanSeed.charCodeAt(i)) >>> 0;
+  }
+  const entry =
+    CURATED_CASSETTE_SHELL_FALLBACK_COLORS[hash % CURATED_CASSETTE_SHELL_FALLBACK_COLORS.length];
+  return buildCassettePaletteFromRgb(entry.r, entry.g, entry.b, false);
 }
 
 export function extractCassetteSpinePaletteFromPixels(
@@ -808,8 +866,9 @@ export function extractCassetteSpinePaletteFromPixels(
     const min = Math.min(r, g, b);
     const sat = max === 0 ? 0 : (max - min) / max;
     const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-    const midWeight = lum > 0.08 && lum < 0.94 ? 1 : 0.35;
-    const w = (0.15 + sat * 2.2) * midWeight;
+    if (lum <= 0.06 || lum >= 0.94) continue;
+    const midWeight = lum > 0.1 && lum < 0.9 ? 1 : 0.35;
+    const w = (0.15 + sat * 2.4) * midWeight;
 
     totalWeight += w;
     sumR += r * w;
@@ -817,7 +876,7 @@ export function extractCassetteSpinePaletteFromPixels(
     sumB += b * w;
   }
 
-  if (rawCount === 0 || totalWeight <= 0) {
+  if (rawCount === 0) {
     return DEFAULT_CASSETTE_SPINE_PALETTE;
   }
 
@@ -825,20 +884,7 @@ export function extractCassetteSpinePaletteFromPixels(
   const chosenG = totalWeight > 0 ? sumG / totalWeight : rawG / rawCount;
   const chosenB = totalWeight > 0 ? sumB / totalWeight : rawB / rawCount;
 
-  const baseHex = rgbToHex(chosenR, chosenG, chosenB);
-  const relLum = computeRelativeLuminance(chosenR, chosenG, chosenB);
-  const isDarkSurface = relLum < 0.36;
-
-  return {
-    baseHex,
-    inkHex: isDarkSurface ? '#F7F5EE' : '#141516',
-    subInkHex: isDarkSurface ? 'rgba(247, 245, 238, 0.78)' : 'rgba(20, 21, 22, 0.72)',
-    borderHex: isDarkSurface
-      ? rgbToHex(Math.min(255, chosenR + 34), Math.min(255, chosenG + 34), Math.min(255, chosenB + 34))
-      : rgbToHex(Math.max(0, chosenR - 36), Math.max(0, chosenG - 36), Math.max(0, chosenB - 36)),
-    isDarkSurface,
-    isFallbackCream: false,
-  };
+  return buildCassettePaletteFromRgb(chosenR, chosenG, chosenB, false);
 }
 
 export interface OrganizerColumnEntry<T> {
@@ -858,6 +904,31 @@ export function splitPlaylistIntoOrganizerColumns<T>(tracks: readonly T[]): {
   for (let i = 0; i < safeTracks.length; i += 1) {
     const entry = { item: safeTracks[i], trackIndex: i };
     if (i < midpoint) {
+      leftColumn.push(entry);
+    } else {
+      rightColumn.push(entry);
+    }
+  }
+
+  return { leftColumn, rightColumn };
+}
+
+/**
+ * Splits playlist tracks into two independently scrollable columns for Mobile Vertical (.cassette-mobile-rack):
+ * Left Column receives even-indexed tracks (0, 2, 4, ...) and Right Column receives odd-indexed tracks (1, 3, 5, ...)
+ * so rows 1-5 initially read left-to-right 1 | 2, 3 | 4, 5 | 6, 7 | 8, 9 | 10.
+ */
+export function splitPlaylistIntoEvenOddColumns<T>(tracks: readonly T[]): {
+  leftColumn: OrganizerColumnEntry<T>[];
+  rightColumn: OrganizerColumnEntry<T>[];
+} {
+  const safeTracks = Array.isArray(tracks) ? tracks : [];
+  const leftColumn: OrganizerColumnEntry<T>[] = [];
+  const rightColumn: OrganizerColumnEntry<T>[] = [];
+
+  for (let i = 0; i < safeTracks.length; i += 1) {
+    const entry = { item: safeTracks[i], trackIndex: i };
+    if (i % 2 === 0) {
       leftColumn.push(entry);
     } else {
       rightColumn.push(entry);
@@ -1056,29 +1127,46 @@ export interface UpperDualRoundSpeakerPairMetrics {
   innerToOuterRatio: number;
 }
 
+export const MOBILE_HORIZONTAL_BASE_AUX_OUTER_PX = 32;
+export const MOBILE_HORIZONTAL_BASE_AUX_INNER_PX = 16;
+
 /**
  * Computes the outer larger auxiliary speaker diameter and the inner auxiliary speaker diameter
  * at an exact 50% (0.5) ratio directly above the lowered circular main woofer.
- * On PC/Laptop (isDesktopLaptop = true), enlarges the diameter by ~25% while keeping 1:1 circular geometry.
+ * - On PC/Laptop (isDesktopLaptop = true), enlarges the diameter by ~25% while keeping 1:1 circular geometry.
+ * - On Mobile Horizontal (isCompactLandscape = true, Part 4.1), doubles (2x) the mobile-horizontal base diameter
+ *   (32px -> 64px outer, 16px -> 32px inner) while locking strict 1:1 circular geometry.
  */
 export function computeUpperDualRoundSpeakerPairMetrics(
   mainWooferSizePx: number,
   isMobilePortrait = false,
-  isDesktopLaptop = false
+  isDesktopLaptop = false,
+  isCompactLandscape = false
 ): UpperDualRoundSpeakerPairMetrics {
+  if (isCompactLandscape && !isMobilePortrait && !isDesktopLaptop) {
+    const outerDiameterPx = MOBILE_HORIZONTAL_BASE_AUX_OUTER_PX * 2;
+    const innerDiameterPx = MOBILE_HORIZONTAL_BASE_AUX_INNER_PX * 2;
+    return {
+      outerDiameterPx,
+      innerDiameterPx,
+      innerToOuterRatio: 0.5,
+    };
+  }
   const safeWoofer = Number.isFinite(mainWooferSizePx) && mainWooferSizePx > 50 ? mainWooferSizePx : 120;
   const rawOuter = isMobilePortrait
     ? Math.max(22, Math.min(34, Math.round(safeWoofer * 0.34)))
     : isDesktopLaptop
       ? Math.max(42, Math.min(70, Math.round(safeWoofer * 0.48)))
       : Math.max(32, Math.min(56, Math.round(safeWoofer * 0.38)));
-  // Ensure even pixel width so innerDiameterPx === outerDiameterPx * 0.5 exactly
+  // Ensure even pixel width so baseInnerPx === outerDiameterPx * 0.5 exactly
   const outerDiameterPx = rawOuter % 2 === 0 ? rawOuter : rawOuter + 1;
-  const innerDiameterPx = outerDiameterPx * 0.5;
+  const baseInnerPx = outerDiameterPx * 0.5;
+  // PART 3.1 (PC / Laptop ONLY): Scale small circular auxiliary speakers to exact 3x (300%) their previous PC/Laptop size (35px -> 105px)
+  const innerDiameterPx = isDesktopLaptop && !isMobilePortrait ? baseInnerPx * 3 : baseInnerPx;
   return {
     outerDiameterPx,
     innerDiameterPx,
-    innerToOuterRatio: 0.5,
+    innerToOuterRatio: Number((innerDiameterPx / outerDiameterPx).toFixed(2)),
   };
 }
 

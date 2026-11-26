@@ -37,6 +37,8 @@ export const FLOPPY_SHELL_COLORS = [
   '#D5CFC0',
   '#9E2626',
   '#1D6363',
+  '#1F5C3A',
+  '#C99A2E',
 ] as const;
 
 export interface ScatteredFloppyItem {
@@ -48,6 +50,13 @@ export interface ScatteredFloppyItem {
   zIndex: number;
   inkHex: string;
   isActive: boolean;
+  isDefaultFloppy?: boolean;
+}
+
+export function formatWinampArtist(artist?: string): string {
+  const clean = (artist ?? '').trim();
+  if (clean.length <= 10) return clean;
+  return `${clean.slice(0, 9)}…`; // strictly 10 characters total including ellipsis
 }
 
 export function clampEqDb(db: number): number {
@@ -136,19 +145,62 @@ export function computeWinampEqSplinePath(
   return { linePoints, areaPoints };
 }
 
-const SCATTER_ROTATIONS = [-14, 9, -6, 15, -11, 7, -16, 12] as const;
-const SCATTER_Y_OFFSETS = [4, -5, 6, -3, 5, -6, 3, -4] as const;
+const SCATTER_ROTATIONS = [-18, 12, -8, 19, -14, 9, -21, 16, -11, 22, -16, 14] as const;
+const SCATTER_Y_OFFSETS = [4, -5, 6, -3, 5, -6, 3, -4, 5, -5, 4, -3] as const;
 const HANDWRITTEN_INKS = ['#182438', '#1A1A1A', '#1F2A44', '#2C1B18'] as const;
+
+export const DEFAULT_1998_FLOPPY_DISKS: ReadonlyArray<{
+  id: string;
+  title: string;
+  artist: string;
+  shellHex: string;
+}> = [
+  { id: 'default-floppy-win98-boot', title: 'Win98 Boot Disk', artist: 'Microsoft', shellHex: '#242629' },
+  { id: 'default-floppy-winamp-291', title: 'Winamp 2.91 Setup', artist: 'Nullsoft', shellHex: '#1D4B8F' },
+  { id: 'default-floppy-mixtape-98', title: "Mixtape '98", artist: 'Various', shellHex: '#9E2626' },
+  { id: 'default-floppy-soundblaster', title: 'SoundBlaster Drivers', artist: 'Creative', shellHex: '#D5CFC0' },
+  { id: 'default-floppy-mp3-demos', title: 'MP3 Demos Vol. 1', artist: 'Nullsoft', shellHex: '#1D6363' },
+  { id: 'default-floppy-doom2-saves', title: 'DOOM II Saves', artist: 'id Software', shellHex: '#242629' },
+  { id: 'default-floppy-directx-6', title: 'DirectX 6.0', artist: 'Microsoft', shellHex: '#1D4B8F' },
+  { id: 'default-floppy-late-night', title: 'Late Night Jams', artist: 'Mixtape', shellHex: '#1F5C3A' },
+  { id: 'default-floppy-load-spotify', title: 'Load Spotify...', artist: 'Spotify', shellHex: '#C99A2E' },
+  { id: 'default-floppy-quake2-cfg', title: 'Quake II Config', artist: 'id Software', shellHex: '#9E2626' },
+] as const;
 
 export function computeScatteredFloppyDeskItems(
   tracks: readonly TrackItem[],
   activeTrackId: string,
-  maxItems = 7
+  maxItems = 10
 ): ScatteredFloppyItem[] {
+  const limit = Math.max(1, Math.min(12, maxItems));
   const validTracks = tracks.filter((t) => t && t.id !== 'standby-empty' && t.durationSec > 0);
-  if (validTracks.length === 0) return [];
 
-  const limit = Math.max(1, Math.min(8, maxItems));
+  if (validTracks.length === 0) {
+    return DEFAULT_1998_FLOPPY_DISKS.slice(0, limit).map((def, idx) => ({
+      track: {
+        id: def.id,
+        title: def.title,
+        artist: def.artist,
+        album: '1998 Floppy Archive',
+        durationSec: 0,
+        bpm: 120,
+        year: 1998,
+        artworkUrl: '',
+        youtubeVideoId: '',
+        synthPreset: 'midnight-synth',
+        tvFrames: [],
+      },
+      trackIndex: idx,
+      shellHex: def.shellHex,
+      rotationDeg: SCATTER_ROTATIONS[idx % SCATTER_ROTATIONS.length],
+      offsetY: SCATTER_Y_OFFSETS[idx % SCATTER_Y_OFFSETS.length],
+      zIndex: 10 + (idx % 6),
+      inkHex: HANDWRITTEN_INKS[idx % HANDWRITTEN_INKS.length],
+      isActive: false,
+      isDefaultFloppy: true,
+    }));
+  }
+
   const activeIdx = Math.max(
     0,
     validTracks.findIndex((t) => t.id === activeTrackId)
@@ -162,7 +214,7 @@ export function computeScatteredFloppyDeskItems(
   }
   const slice = validTracks.slice(start, start + limit);
 
-  return slice.map((track, localIdx) => {
+  const items: ScatteredFloppyItem[] = slice.map((track, localIdx) => {
     const globalIdx = start + localIdx;
     const isActive = track.id === activeTrackId;
     return {
@@ -171,11 +223,46 @@ export function computeScatteredFloppyDeskItems(
       shellHex: FLOPPY_SHELL_COLORS[globalIdx % FLOPPY_SHELL_COLORS.length],
       rotationDeg: isActive ? -3 : SCATTER_ROTATIONS[globalIdx % SCATTER_ROTATIONS.length],
       offsetY: isActive ? -4 : SCATTER_Y_OFFSETS[globalIdx % SCATTER_Y_OFFSETS.length],
-      zIndex: isActive ? 22 : 10 + (localIdx % 5),
+      zIndex: isActive ? 22 : 10 + (localIdx % 6),
       inkHex: HANDWRITTEN_INKS[globalIdx % HANDWRITTEN_INKS.length],
       isActive,
+      isDefaultFloppy: false,
     };
   });
+
+  // If the loaded playlist has fewer tracks than limit, supplement with nostalgic 1998 default floppies
+  if (items.length < limit) {
+    const needed = limit - items.length;
+    for (let i = 0; i < needed; i++) {
+      const def = DEFAULT_1998_FLOPPY_DISKS[i % DEFAULT_1998_FLOPPY_DISKS.length];
+      const slotIdx = items.length;
+      items.push({
+        track: {
+          id: `${def.id}-${slotIdx}`,
+          title: def.title,
+          artist: def.artist,
+          album: '1998 Floppy Archive',
+          durationSec: 0,
+          bpm: 120,
+          year: 1998,
+          artworkUrl: '',
+          youtubeVideoId: '',
+          synthPreset: 'midnight-synth',
+          tvFrames: [],
+        },
+        trackIndex: slotIdx,
+        shellHex: def.shellHex,
+        rotationDeg: SCATTER_ROTATIONS[slotIdx % SCATTER_ROTATIONS.length],
+        offsetY: SCATTER_Y_OFFSETS[slotIdx % SCATTER_Y_OFFSETS.length],
+        zIndex: 10 + (slotIdx % 6),
+        inkHex: HANDWRITTEN_INKS[slotIdx % HANDWRITTEN_INKS.length],
+        isActive: false,
+        isDefaultFloppy: true,
+      });
+    }
+  }
+
+  return items;
 }
 
 export type Win98BootStage = 'off' | 'warmup' | 'bios' | 'splash' | 'teal-wait' | 'desktop';

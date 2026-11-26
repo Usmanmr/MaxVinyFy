@@ -825,8 +825,8 @@ export const RetroTvTable = React.memo<RetroTvTableProps>(
 
     const isPortalSlotVisible =
       tvPoweredOn &&
-      !isStandby &&
-      !iframeUnavailable &&
+      (isCdHifiTheme || !isStandby) &&
+      (isCdHifiTheme || !iframeUnavailable) &&
       !(isCdHifiTheme && braviaPicOff) &&
       (isCdHifiTheme || effectiveTvPlaying) &&
       tvPortalCandidateQueue.length > 0;
@@ -835,8 +835,10 @@ export const RetroTvTable = React.memo<RetroTvTableProps>(
       enabled: tvPortalCandidateQueue.length > 0,
       candidateQueue: tvPortalCandidateQueue,
       isVisible: isPortalSlotVisible,
-      isPlaying: effectiveTvPlaying && !(isCdHifiTheme && braviaPicOff),
-      muted: !(isTvFullscreen || (isCdHifiTheme && effectiveTvPlaying && !braviaMuted)),
+      isPlaying: isCdHifiTheme
+        ? tvPoweredOn && !braviaPicOff && (isStandby || effectiveTvPlaying)
+        : effectiveTvPlaying && !isStandby,
+      muted: !isTvFullscreen,
       volumePct,
       isFullscreen: isTvFullscreen,
       borderRadius: tvScreenBorderRadius,
@@ -854,6 +856,20 @@ export const RetroTvTable = React.memo<RetroTvTableProps>(
         setPlasmaStillFallback(false);
       },
     });
+
+    React.useEffect(() => {
+      if (!isPortalSlotVisible) return;
+      const syncPortal = () => {
+        window.dispatchEvent(new Event('yt-portal-sync'));
+      };
+      syncPortal();
+      const rafId = window.requestAnimationFrame(syncPortal);
+      const timerId = window.setTimeout(syncPortal, 120);
+      return () => {
+        window.cancelAnimationFrame(rafId);
+        window.clearTimeout(timerId);
+      };
+    }, [isPortalSlotVisible, isCdHifiTheme, activeChannelVideoId, compactLandscape]);
 
     const triggerBraviaOsd = React.useCallback(
       (title: string, subtitle: string, badge = 'BRAVIA OSD') => {
@@ -1236,9 +1252,7 @@ export const RetroTvTable = React.memo<RetroTvTableProps>(
                     ? '16 / 7.5'
                     : '16 / 9'
                   : isCdHifiTheme
-                    ? compactLandscape
-                      ? '16 / 8.8'
-                      : '16 / 9.6'
+                    ? '16 / 8.78'
                     : isClickWheelTheme
                       ? compactLandscape
                         ? '16 / 8.8'
@@ -1252,7 +1266,7 @@ export const RetroTvTable = React.memo<RetroTvTableProps>(
                 : isStreamlineTheme
                 ? 'sl-card rounded-[16px] border border-white/[0.08] bg-[#161A20]'
                 : isCdHifiTheme
-                  ? 'bravia-tv-shell rounded-[6px]'
+                  ? 'bravia-tv-shell rounded-[4px]'
                   : isDesktop98Theme
                     ? 'd98-beige-crt-shell walnut-furniture-cabinet rounded-[6px]'
                     : isSquircleTheme
@@ -1266,20 +1280,56 @@ export const RetroTvTable = React.memo<RetroTvTableProps>(
                             : 'walnut-furniture-cabinet'
             } relative z-10 w-full overflow-visible`}
           >
-            {/* Top-Left Crisp BRAVIA Badge on Glossy Piano-Black Bezel */}
+            {/* 1. Sony Bravia 5-Layer Floating-Glass Architecture: Left & Right Brushed-Silver Vertical Side Speaker Wings + Transparent Floating Glass Frame + Thick Glossy Piano-Black Inner Screen Bezel */}
             {isCdHifiTheme && !isTvFullscreen && (
-              <div
-                id="bravia-bezel-badge"
-                aria-hidden="true"
-                className="pointer-events-none absolute top-[1.4%] left-[3.2%] z-30 flex items-center gap-2"
-              >
-                <span className="font-sans text-[8px] sm:text-[9px] font-black tracking-[0.26em] text-[#CBD5E1] uppercase leading-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]">
-                  BRAVIA
-                </span>
-                <span className="font-mono text-[6.5px] tracking-widest text-[#64748B] uppercase leading-none hidden sm:inline">
-                  WEGA ENGINE HD
-                </span>
-              </div>
+              <>
+                {/* Layer 1A: Left Brushed-Silver Vertical Side Speaker Wing */}
+                <div
+                  id="bravia-side-wing-left"
+                  data-testid="bravia-side-wing-left"
+                  aria-hidden="true"
+                  className="bravia-silver-side-wing pointer-events-none absolute left-0 inset-y-0 w-[6.5%] rounded-l-[3px] z-[11] flex flex-col items-center justify-between py-[8%]"
+                >
+                  <span className="w-[38%] h-[78%] rounded-[1px] opacity-45 bg-[radial-gradient(#1f242d_0.75px,transparent_0.75px)] [background-size:2.5px_2.5px]" />
+                </div>
+
+                {/* Layer 1B: Right Brushed-Silver Vertical Side Speaker Wing */}
+                <div
+                  id="bravia-side-wing-right"
+                  data-testid="bravia-side-wing-right"
+                  aria-hidden="true"
+                  className="bravia-silver-side-wing pointer-events-none absolute right-0 inset-y-0 w-[6.5%] rounded-r-[3px] z-[11] flex flex-col items-center justify-between py-[8%]"
+                >
+                  <span className="w-[38%] h-[78%] rounded-[1px] opacity-45 bg-[radial-gradient(#1f242d_0.75px,transparent_0.75px)] [background-size:2.5px_2.5px]" />
+                </div>
+
+                {/* Layer 2: Transparent Floating Glass Outer Frame (Lucite / Acrylic Perimeter Strip) */}
+                <div
+                  id="bravia-floating-glass-frame"
+                  data-testid="bravia-floating-glass-frame"
+                  aria-hidden="true"
+                  className="bravia-floating-glass-frame pointer-events-none absolute left-[6.5%] right-[6.5%] inset-y-0 z-[11]"
+                />
+
+                {/* Layer 3: Thick Glossy Piano-Black Inner Screen Bezel */}
+                <div
+                  id="bravia-inner-black-bezel"
+                  data-testid="bravia-inner-black-bezel"
+                  aria-hidden="true"
+                  className="bravia-inner-black-bezel pointer-events-none absolute left-[8.0%] right-[8.0%] top-[2.6%] bottom-[2.6%] rounded-[2px] z-[12]"
+                />
+
+                {/* Subtle BRAVIA Micro-Mark on Upper-Left Piano-Black Inner Bezel */}
+                <div
+                  id="bravia-bezel-badge"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-[3.4%] left-[10.5%] z-30 flex items-center gap-1.5"
+                >
+                  <span className="font-sans text-[7px] sm:text-[8px] font-black tracking-[0.26em] text-[#CBD5E1] uppercase leading-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.95)]">
+                    BRAVIA
+                  </span>
+                </div>
+              </>
             )}
 
             {/* Visible Top Vent Slots Along the Beige Desktop CRT Monitor Shell */}
@@ -1315,10 +1365,10 @@ export const RetroTvTable = React.memo<RetroTvTableProps>(
                 style={
                   isCdHifiTheme
                     ? {
-                        left: '2.6%',
-                        top: '5.0%',
-                        width: '94.8%',
-                        height: '78.2%',
+                        left: '10.3%',
+                        top: '6.2%',
+                        width: '79.4%',
+                        height: '81.6%',
                         borderRadius: '2px',
                       }
                     : isDesktop98Theme
@@ -1355,7 +1405,7 @@ export const RetroTvTable = React.memo<RetroTvTableProps>(
                 }
                 className={`pointer-events-none absolute z-[12] ${
                   isCdHifiTheme
-                    ? 'border border-[#272D38] bg-[#04060A] shadow-[inset_0_2px_10px_rgba(0,0,0,0.95),0_1px_0_rgba(255,255,255,0.14)]'
+                    ? 'border border-[#1E232B] bg-[#04060A] shadow-[inset_0_2px_10px_rgba(0,0,0,0.96),0_1px_0_rgba(255,255,255,0.12)]'
                     : isDesktop98Theme
                       ? 'border-[2px] border-[#8A8372] bg-[#0A0F0A] shadow-[inset_0_3px_10px_rgba(0,0,0,0.92),0_1px_0_rgba(255,255,255,0.65)]'
                       : isSquircleTheme
@@ -1410,10 +1460,10 @@ export const RetroTvTable = React.memo<RetroTvTableProps>(
                       }
                     : isCdHifiTheme
                       ? {
-                          left: '3.0%',
-                          top: '5.5%',
-                          width: '94.0%',
-                          height: '77.2%',
+                          left: '10.5%',
+                          top: '6.5%',
+                          width: '79.0%',
+                          height: '81.0%',
                           borderRadius: '2px',
                         }
                       : isDesktop98Theme
@@ -1461,20 +1511,34 @@ export const RetroTvTable = React.memo<RetroTvTableProps>(
               } ${
                 isTvFullscreen
                   ? 'fixed inset-0 z-[9990] w-screen h-screen bg-black'
-                  : 'absolute z-10'
+                  : 'absolute z-[14]'
               }`}
             >
               {/* CRT Video Container (Poster crossfade behind shared global YouTube portal; NO CSS filter) */}
               <div
                 id="retro-tv-video-aspect-box"
                 data-tv-media-fill="true"
-                className="relative w-full h-full overflow-hidden bg-[#070908] flex items-center justify-center"
+                className="relative w-full h-full overflow-hidden bg-[#07080A] flex items-center justify-center"
               >
                 {/* Empty layout anchor tracked by ResizeObserver inside GlobalYouTubePortal */}
                 <div
                   ref={tvVideoSlotRef}
                   id="retro-tv-video-slot"
                   data-tv-media-fill="true"
+                  style={
+                    isCdHifiTheme && !isTvFullscreen
+                      ? {
+                          position: 'relative',
+                          width: '100%',
+                          height: '100%',
+                          aspectRatio: '16 / 9',
+                          background: '#07080A',
+                          overflow: 'hidden',
+                          isolation: 'isolate',
+                          transform: 'translateZ(0)',
+                        }
+                      : undefined
+                  }
                   className={
                     isTvFullscreen
                       ? 'w-full h-full max-w-full max-h-full aspect-video pointer-events-none'
@@ -1521,7 +1585,7 @@ export const RetroTvTable = React.memo<RetroTvTableProps>(
                         : ''
                     }`}
                   >
-                    {isStandby ? (
+                    {isStandby && !isCdHifiTheme ? (
                       <div
                         data-tv-media-fill="true"
                         style={{
@@ -2319,77 +2383,88 @@ export const RetroTvTable = React.memo<RetroTvTableProps>(
               <div
                 id="bravia-speaker-bar"
                 style={{
-                  left: '2.0%',
-                  bottom: '2.0%',
-                  width: '96.0%',
-                  height: '13.8%',
-                  padding: '0 1.4cqw',
+                  left: '8.4%',
+                  bottom: '2.9%',
+                  width: '83.2%',
+                  height: '9.0%',
+                  padding: '0 1.2cqw',
                 }}
-                className="bravia-titanium-speaker-bar absolute z-40 rounded-[3px] flex items-center justify-between gap-[1.2cqw] overflow-hidden"
+                className="bravia-titanium-speaker-bar absolute z-40 rounded-[2px] flex items-center justify-between gap-[1.0cqw] overflow-hidden"
               >
-                {/* Left Pinhole Status LEDs: POWER (Green/Red), TIMER (Amber), PIC OFF (Green) */}
+                {/* Left Pinhole Status LEDs: POWER (Emerald Green active / Amber standby), TIMER, PIC OFF */}
                 <div
                   id="bravia-status-leds"
-                  className="flex items-center gap-[1.1cqw] shrink-0 bg-black/45 px-[0.9cqw] py-[0.35cqw] rounded-[2px] border border-white/10"
+                  className="flex items-center gap-[0.9cqw] shrink-0 bg-black/55 px-[0.75cqw] py-[0.3cqw] rounded-[2px] border border-white/10"
                 >
                   <div className="flex items-center gap-[0.35cqw]" title="Power / Standby Indicator">
                     <span
                       id="tv-standby-led"
                       aria-label={tvPoweredOn ? 'Bravia Power On LED' : 'Bravia Standby LED'}
                       style={{
-                        width: '1.1cqw',
-                        height: '1.1cqw',
-                        backgroundColor: tvPoweredOn ? '#22C55E' : '#EF4444',
-                        boxShadow: tvPoweredOn ? '0 0 6px #22C55E' : '0 0 5px #EF4444',
+                        width: '1.05cqw',
+                        height: '1.05cqw',
+                        backgroundColor: tvPoweredOn ? '#22C55E' : '#F59E0B',
+                        boxShadow: tvPoweredOn ? '0 0 6px #22C55E' : '0 0 5px #F59E0B',
                       }}
                       className="rounded-full shrink-0"
                     />
-                    <span style={{ fontSize: '1.15cqw' }} className="font-mono font-bold text-[#CBD5E1] uppercase leading-none">
+                    <span style={{ fontSize: '1.05cqw' }} className="font-mono font-bold text-[#CBD5E1] uppercase leading-none">
                       I/O
                     </span>
                   </div>
                   <div className="flex items-center gap-[0.35cqw]" title="Timer LED">
                     <span
                       style={{
-                        width: '0.95cqw',
-                        height: '0.95cqw',
+                        width: '0.9cqw',
+                        height: '0.9cqw',
                         backgroundColor: isPlaying ? '#F59E0B' : '#334155',
                         boxShadow: isPlaying ? '0 0 4px #F59E0B' : 'none',
                       }}
                       className="rounded-full shrink-0"
                     />
-                    <span style={{ fontSize: '1.05cqw' }} className="font-mono text-[#94A3B8] uppercase leading-none">
+                    <span style={{ fontSize: '0.95cqw' }} className="font-mono text-[#94A3B8] uppercase leading-none">
                       TMR
                     </span>
                   </div>
                   <div className="flex items-center gap-[0.35cqw]" title="Picture Off Indicator">
                     <span
                       style={{
-                        width: '0.95cqw',
-                        height: '0.95cqw',
+                        width: '0.9cqw',
+                        height: '0.9cqw',
                         backgroundColor: braviaPicOff ? '#22C55E' : '#334155',
                         boxShadow: braviaPicOff ? '0 0 5px #22C55E' : 'none',
                       }}
                       className="rounded-full shrink-0"
                     />
-                    <span style={{ fontSize: '1.05cqw' }} className="font-mono text-[#94A3B8] uppercase leading-none">
+                    <span style={{ fontSize: '0.95cqw' }} className="font-mono text-[#94A3B8] uppercase leading-none">
                       PIC
                     </span>
                   </div>
                 </div>
 
-                {/* Center Raised Chrome SONY Emblem */}
+                {/* 4. Bottom-Center Brushed-Silver Nameplate Bar Bearing Metallic SONY Wordmark & Glowing Power LED */}
                 <div
                   id="bravia-sony-emblem"
+                  data-testid="bravia-sony-emblem"
                   aria-hidden="true"
-                  className="pointer-events-none px-[1.2cqw] py-[0.25cqw] rounded-[2px] bg-[#181C24]/90 border border-white/20 shadow-[0_1px_3px_rgba(0,0,0,0.85)] shrink-0"
+                  className="bravia-bottom-silver-badge pointer-events-none px-[1.5cqw] py-[0.22cqw] rounded-[2px] flex items-center gap-[0.65cqw] shrink-0"
                 >
                   <span
-                    style={{ fontSize: '1.85cqw' }}
-                    className="font-serif font-black tracking-[0.25em] text-[#F1F5F9] uppercase leading-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.95)]"
+                    style={{ fontSize: '1.65cqw' }}
+                    className="font-serif font-black tracking-[0.26em] text-[#0F1319] uppercase leading-none drop-shadow-[0_1px_0_rgba(255,255,255,0.75)]"
                   >
                     SONY
                   </span>
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: '0.85cqw',
+                      height: '0.85cqw',
+                      backgroundColor: tvPoweredOn ? '#22C55E' : '#F59E0B',
+                      boxShadow: tvPoweredOn ? '0 0 6px #22C55E' : '0 0 5px #F59E0B',
+                    }}
+                    className="rounded-full shrink-0"
+                  />
                 </div>
 
                 {/* Right Discrete Bravia Bezel Tactile Controls + Remote Summon */}
@@ -2757,16 +2832,14 @@ export const RetroTvTable = React.memo<RetroTvTableProps>(
                     }
                   : {
                       left: '79.2%',
-                      top: '12.0%',
-                      width: '18.8%',
-                      height: '69.0%',
-                      padding: '0.75cqw',
-                      borderRadius: '16% / 8.8%',
-                      background:
-                        'linear-gradient(155deg, #322d2a 0%, #231f1c 48%, #161311 100%)',
-                      border: '1.5px solid #0b0908',
-                      boxShadow:
-                        'inset 1.5px 1.5px 0 rgba(255, 244, 228, 0.22), inset -1.5px -1.5px 0 rgba(0, 0, 0, 0.85), inset 0 0 0 2.5px #3d332c, -2px 3px 8px rgba(0, 0, 0, 0.56), 0 4px 10px rgba(0, 0, 0, 0.72)',
+                      top: '6.8%',
+                      width: '16.6%',
+                      height: '79.5%',
+                      padding: '0.55cqw 0.65cqw',
+                      borderRadius: '2px',
+                      background: 'transparent',
+                      border: 'none',
+                      boxShadow: 'none',
                     }
               }
               className={
@@ -3299,17 +3372,18 @@ export const RetroTvTable = React.memo<RetroTvTableProps>(
             ))}
           </div>
 
-          {/* Sleek Glossy Piano-Black Rectangular Pedestal Stand with Dark-Chrome Neck for Sony Bravia TV */}
+          {/* 5. Low-Profile Brushed-Silver Tabletop Pedestal Stand with Recessed Dark-Silver Center Neck for Sony Bravia TV */}
           {isCdHifiTheme && (
             <div
               id="bravia-tv-pedestal"
+              data-testid="bravia-tv-pedestal"
               aria-hidden="true"
               className="pointer-events-none relative z-[5] -mt-[1px] flex flex-col items-center justify-start w-full shrink-0"
             >
-              {/* Short Dark-Chrome Support Neck */}
-              <div className="w-[18%] max-w-[74px] min-w-[42px] h-[8px] sm:h-[11px] bg-gradient-to-r from-[#1E2430] via-[#64748B] to-[#1E2430] border-x border-white/20 shadow-[inset_0_1px_2px_rgba(255,255,255,0.28)]" />
-              {/* Glossy Piano-Black Rectangular Footplate */}
-              <div className="bravia-pedestal-stand w-[56%] max-w-[230px] min-w-[130px] h-[8px] sm:h-[10px] -mt-[1px] rounded-[2px]" />
+              {/* Recessed Dark-Silver Center Neck */}
+              <div className="bravia-silver-pedestal-neck w-[16%] max-w-[68px] min-w-[38px] h-[7px] sm:h-[10px]" />
+              {/* Wide Low-Profile Brushed-Silver Tabletop Footplate */}
+              <div className="bravia-silver-pedestal-base bravia-pedestal-stand w-[52%] max-w-[220px] min-w-[120px] h-[7px] sm:h-[9px] -mt-[1px] rounded-[2px]" />
             </div>
           )}
 

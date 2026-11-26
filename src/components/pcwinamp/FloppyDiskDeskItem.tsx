@@ -23,7 +23,7 @@ export const FloppyDiskDeskItem: React.FC<FloppyDiskDeskItemProps> = React.memo(
     onSelect,
     doubleTapHideArtBind,
   }) => {
-    const { track, shellHex, rotationDeg, offsetY, zIndex, inkHex, isActive } = item;
+    const { track, shellHex, rotationDeg, offsetY, zIndex, inkHex, isActive, isDefaultFloppy } = item;
     const isLightShell = shellHex.toUpperCase() === '#D5CFC0';
     const stampTextColor = isLightShell ? '#5D584D' : 'rgba(255,255,255,0.42)';
 
@@ -36,11 +36,16 @@ export const FloppyDiskDeskItem: React.FC<FloppyDiskDeskItemProps> = React.memo(
         type="button"
         data-testid={`pcw-floppy-${track.id}`}
         data-active-floppy={isActive ? 'true' : 'false'}
+        data-default-floppy={isDefaultFloppy ? 'true' : 'false'}
         onClick={() => onSelect(track.id)}
         onDoubleClick={doubleTapHideArtBind?.onDoubleClick}
         onPointerDownCapture={doubleTapHideArtBind?.onPointerDownCapture}
         onPointerUpCapture={doubleTapHideArtBind?.onPointerUpCapture}
-        title={`Insert & Play: ${track.title} (double-click to hide artwork)`}
+        title={
+          isDefaultFloppy
+            ? `${track.title} — Click to load a Spotify playlist`
+            : `Insert & Play: ${track.title} (double-click to hide artwork)`
+        }
         style={{
           width: `${baseWidth}px`,
           height: isMobileShelf ? '58px' : undefined,
@@ -90,34 +95,66 @@ export const FloppyDiskDeskItem: React.FC<FloppyDiskDeskItemProps> = React.memo(
 
         {/* Recessed Paper Label (#F4F2EA) covering lower ~63% */}
         <div className="absolute left-[11%] right-[11%] bottom-[6%] h-[63%] bg-[#F4F2EA] rounded-[2px] border border-black/35 shadow-[inset_0_1px_2px_rgba(0,0,0,0.22)] flex flex-col overflow-hidden">
-          {/* Upper Album Art Block */}
-          <div className="relative w-full h-[58%] bg-[#21252D] overflow-hidden border-b border-[#9EA5B5]/70 flex items-center justify-center shrink-0">
-            {track.artworkUrl ? (
-              <img
-                src={track.artworkUrl}
-                alt={track.title}
-                loading="lazy"
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <Disc3 className="w-4 h-4 text-white/55" />
-            )}
-            <span className="absolute inset-0 bg-gradient-to-tr from-black/15 via-transparent to-white/15 pointer-events-none" />
-          </div>
+          {isDefaultFloppy ? (
+            <>
+              {/* Vintage 1998 Ruled Adhesive Label Index Band */}
+              <div
+                style={{ backgroundColor: shellHex === '#D5CFC0' ? '#1D4B8F' : shellHex }}
+                className="w-full h-[22%] px-1 flex items-center justify-between border-b border-black/25 shrink-0"
+              >
+                <span className="font-mono text-[5.5px] font-bold tracking-wider text-white/95 uppercase truncate">
+                  MF-2HD
+                </span>
+                <span className="font-mono text-[5.5px] font-bold text-white/85 shrink-0">
+                  1.44MB
+                </span>
+              </div>
+              {/* Ruled Write-On Paper Body with Handwritten Marker Title */}
+              <div className="pcw-floppy-label-lines relative flex-1 min-h-0 px-1 py-[2px] flex flex-col justify-center overflow-hidden">
+                <p
+                  style={{
+                    fontFamily: "'Caveat', 'Permanent Marker', cursive",
+                    color: inkHex,
+                    transform: 'rotate(-1.2deg)',
+                  }}
+                  className="text-[10.5px] font-bold leading-[1.08] line-clamp-2 break-words"
+                >
+                  {track.title}
+                </p>
+              </div>
+            </>
+          ) : (
+            <>
+              {/* Upper Album Art Block */}
+              <div className="relative w-full h-[58%] bg-[#21252D] overflow-hidden border-b border-[#9EA5B5]/70 flex items-center justify-center shrink-0">
+                {track.artworkUrl ? (
+                  <img
+                    src={track.artworkUrl}
+                    alt={track.title}
+                    loading="lazy"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <Disc3 className="w-4 h-4 text-white/55" />
+                )}
+                <span className="absolute inset-0 bg-gradient-to-tr from-black/15 via-transparent to-white/15 pointer-events-none" />
+              </div>
 
-          {/* Lower Ruled Paper Write-On Area — Song Title Only */}
-          <div className="pcw-floppy-label-lines relative flex-1 min-h-0 px-1 py-[2px] flex flex-col justify-center overflow-hidden">
-            <p
-              style={{
-                fontFamily: "'Caveat', 'Permanent Marker', cursive",
-                color: inkHex,
-                transform: 'rotate(-1deg)',
-              }}
-              className="text-[11px] font-bold leading-[1.05] truncate"
-            >
-              {track.title}
-            </p>
-          </div>
+              {/* Lower Ruled Paper Write-On Area — Song Title Only */}
+              <div className="pcw-floppy-label-lines relative flex-1 min-h-0 px-1 py-[2px] flex flex-col justify-center overflow-hidden">
+                <p
+                  style={{
+                    fontFamily: "'Caveat', 'Permanent Marker', cursive",
+                    color: inkHex,
+                    transform: 'rotate(-1deg)',
+                  }}
+                  className="text-[11px] font-bold leading-[1.05] truncate"
+                >
+                  {track.title}
+                </p>
+              </div>
+            </>
+          )}
         </div>
 
         {/* Bottom-Left Write-Protect Notch & Bottom-Right HD Square Hole */}

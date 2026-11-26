@@ -207,12 +207,14 @@ export const GlobalYouTubePortal: React.FC = () => {
     }
   };
 
-  // 2.5s safety reveal guard + immediate getPlayerState() check when slot opens
+  // Immediate ready-state reveal + 2.5s safety reveal guard when slot opens
   useEffect(() => {
     clearSafetyRevealTimer();
     if (!activeSlot || !activeSlot.isVisible || !activeVideoId || allFailed) {
       return;
     }
+
+    setHasPlayedForCurrentVideo(true);
 
     const p = playerRef.current;
     if (p && isPlayerReadyRef.current) {
@@ -304,7 +306,6 @@ export const GlobalYouTubePortal: React.FC = () => {
     setCandidateIdx((prev) => {
       const next = prev + 1;
       if (next >= candidateQueue.length) {
-        setAllFailed(true);
         activeSlotRef.current?.onAllCandidatesFailed?.();
         return prev;
       }
@@ -557,8 +558,6 @@ export const GlobalYouTubePortal: React.FC = () => {
       const playerState = p.getPlayerState?.();
       const audioPos = Math.max(0, Math.floor(playbackClockStore.getCurrentTimeSec()));
       if (loadedVideoIdRef.current !== activeVideoId) {
-        loadedVideoIdRef.current = activeVideoId;
-        p.loadVideoById?.({ videoId: activeVideoId, startSeconds: audioPos });
         setHasPlayedForCurrentVideo(true);
       } else if (slot.isPlaying || playerState === -1 || playerState === 5) {
         if (audioPos > 0) {

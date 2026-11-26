@@ -25,6 +25,16 @@ import {
   computeAuroraBeamBend,
   computeAuroraColumnDragValue,
   computePixelDancerBeatState,
+  BLADE_RUNNER_HOLO_PALETTE,
+  MAXBOT_GRID_SPEC,
+  computeAuroraStageTilt3D,
+  stepAuroraStageTiltSpring,
+  computeAuroraLaserContactPoint,
+  computeAuroraOrbitTrackOrbs,
+  computeAuroraOrbFlyInTrajectory,
+  computeMaxBot3DPose,
+  computeAuroraPlaylistGlobeHeap,
+  computeAuroraGlobeScrollTransform,
 } from './auroraLogic';
 
 describe('Aurora Deck Theme & Pure Logic Suite', () => {
@@ -183,6 +193,182 @@ describe('Aurora Deck Theme & Pure Logic Suite', () => {
     assert.ok(highFive.artReachXPx < -5);
   });
 
+  it('computes 3D stage tilt (+-12 X, +-16 Y), spring lerp (~0.08), idle sway (+-3 deg), and reduced motion halving', () => {
+    assert.equal(BLADE_RUNNER_HOLO_PALETTE.baseNavy, '#05060F');
+    assert.equal(BLADE_RUNNER_HOLO_PALETTE.electricCyan, '#00E5FF');
+    assert.equal(BLADE_RUNNER_HOLO_PALETTE.hotMagenta, '#FF2E88');
+    assert.equal(BLADE_RUNNER_HOLO_PALETTE.violet, '#7B5CFF');
+    assert.equal(BLADE_RUNNER_HOLO_PALETTE.amberHaze, '#FF9A3C');
+
+    const fullTilt = computeAuroraStageTilt3D(1, -1, true, 1000, false);
+    assert.equal(fullTilt.targetRotXDeg, 12);
+    assert.equal(fullTilt.targetRotYDeg, 16);
+
+    const reducedTilt = computeAuroraStageTilt3D(1, -1, true, 1000, true);
+    assert.equal(reducedTilt.targetRotXDeg, 6);
+    assert.equal(reducedTilt.targetRotYDeg, 8);
+
+    const reducedIdle = computeAuroraStageTilt3D(0, 0, false, 2500, true);
+    assert.deepEqual(reducedIdle, { targetRotXDeg: 0, targetRotYDeg: 0 });
+
+    const normalIdle = computeAuroraStageTilt3D(0, 0, false, 1800, false);
+    assert.ok(Math.abs(normalIdle.targetRotXDeg) <= 3);
+    assert.ok(Math.abs(normalIdle.targetRotYDeg) <= 3);
+
+    const springStep = stepAuroraStageTiltSpring(0, 0, 12, 16, 0.08);
+    assert.equal(springStep.rotXDeg, 0.96);
+    assert.equal(springStep.rotYDeg, 1.28);
+    assert.equal(springStep.isSettled, false);
+  });
+
+  it('moves 3D laser contact from outer ring to inner ring with track progress and lifts off on pause', () => {
+    const startContact = computeAuroraLaserContactPoint(0, true, 1.65);
+    const endContact = computeAuroraLaserContactPoint(1, true, 1.65);
+    const pausedContact = computeAuroraLaserContactPoint(0.5, false, 1.65);
+
+    assert.ok(startContact.radiusNorm > endContact.radiusNorm);
+    assert.equal(startContact.liftY, 0);
+    assert.ok(pausedContact.liftY > 0);
+    assert.ok(pausedContact.beamCoreOpacity < startContact.beamCoreOpacity);
+    assert.equal(pausedContact.sparkIntensity, 0);
+  });
+
+  it('builds 12 floating playlist orbs on desktop (8 on <640px) with alternating neon rims and curved fly-in trajectory', () => {
+    const mockTracks = Array.from({ length: 20 }, (_, idx) => ({
+      id: `trk-${idx}`,
+      title: `Song ${idx}`,
+      artist: `Artist ${idx}`,
+      artworkUrl: `https://example.com/art-${idx}.jpg`,
+    }));
+
+    const desktopOrbs = computeAuroraOrbitTrackOrbs(mockTracks, 'trk-0', false, 1000, false);
+    const mobileOrbs = computeAuroraOrbitTrackOrbs(mockTracks, 'trk-0', true, 1000, false);
+    assert.equal(desktopOrbs.length, 12);
+    assert.equal(mobileOrbs.length, 8);
+    assert.equal(desktopOrbs[0].trackId, 'trk-1');
+    assert.equal(desktopOrbs[0].rimHex, '#00E5FF');
+    assert.equal(desktopOrbs[1].rimHex, '#FF2E88');
+    assert.equal(desktopOrbs[2].rimHex, '#FF9A3C');
+
+    // Battery saver freezes bobbing/orbiting
+    const saverA = computeAuroraOrbitTrackOrbs(mockTracks, 'trk-0', false, 500, true);
+    const saverB = computeAuroraOrbitTrackOrbs(mockTracks, 'trk-0', false, 4500, true);
+    assert.deepEqual(saverA, saverB);
+
+    // Curved fly-in trajectory ends at (0,0,0) and peaks disc flash near landing
+    const startOrb = { x: desktopOrbs[0].baseX, y: desktopOrbs[0].baseY, z: desktopOrbs[0].baseZ };
+    const midFlight = computeAuroraOrbFlyInTrajectory(startOrb, 0.5);
+    const nearLanding = computeAuroraOrbFlyInTrajectory(startOrb, 0.85);
+    const landed = computeAuroraOrbFlyInTrajectory(startOrb, 1);
+
+    assert.ok(midFlight.y > startOrb.y * 0.5);
+    assert.ok(nearLanding.discFlash01 > 0.5);
+    assert.equal(landed.x, 0);
+    assert.equal(landed.y, 0);
+    assert.equal(landed.z, 0);
+    assert.equal(landed.isComplete, true);
+  });
+
+  it('enforces MaxBot 120-grid proportions, 4-move 8-bar dance loop, pointer idle look, and orb-fly-in pointing', () => {
+    assert.equal(MAXBOT_GRID_SPEC.gridWidth, 120);
+    assert.equal(MAXBOT_GRID_SPEC.discHeightRatio, 0.6);
+    assert.equal(MAXBOT_GRID_SPEC.hologramOpacity, 0.85);
+    assert.equal(MAXBOT_GRID_SPEC.head.width, 84);
+    assert.equal(MAXBOT_GRID_SPEC.head.height, 60);
+    assert.equal(MAXBOT_GRID_SPEC.head.cornerRadius, 26);
+    assert.equal(MAXBOT_GRID_SPEC.visor.width, 60);
+    assert.equal(MAXBOT_GRID_SPEC.visor.height, 36);
+    assert.equal(MAXBOT_GRID_SPEC.eyes.width, 12);
+    assert.equal(MAXBOT_GRID_SPEC.eyes.height, 14);
+    assert.equal(MAXBOT_GRID_SPEC.eyes.spacing, 24);
+    assert.equal(MAXBOT_GRID_SPEC.ears.width, 14);
+    assert.equal(MAXBOT_GRID_SPEC.ears.height, 26);
+    assert.equal(MAXBOT_GRID_SPEC.ears.ventLines, 4);
+    assert.equal(MAXBOT_GRID_SPEC.torso.width, 52);
+    assert.equal(MAXBOT_GRID_SPEC.torso.height, 42);
+    assert.equal(MAXBOT_GRID_SPEC.torso.chestScreen.width, 32);
+    assert.equal(MAXBOT_GRID_SPEC.torso.chestScreen.height, 18);
+
+    const idleLook = computeMaxBot3DPose({
+      timeMs: 1000,
+      bpm: 120,
+      audioLevel01: 0.7,
+      isPlaying: false,
+      pointerNormX: 0.8,
+      pointerNormY: -0.5,
+    });
+    assert.equal(idleLook.move, 'idle');
+    assert.ok(idleLook.headYawRad > 0.2);
+
+    const pointOrb = computeMaxBot3DPose({
+      timeMs: 1000,
+      bpm: 120,
+      audioLevel01: 0.7,
+      isPlaying: true,
+      isOrbFlyingIn: true,
+    });
+    assert.equal(pointOrb.move, 'point-orb');
+    assert.ok(pointOrb.leftShoulderPitchRad < -1);
+
+    // At 120 BPM, 1 beat = 500ms, 1 bar = 2000ms, 2 bars = 4000ms
+    const seenMoves = new Set<string>();
+    for (const barTimeMs of [500, 4500, 8500, 12500]) {
+      const pose = computeMaxBot3DPose({
+        timeMs: barTimeMs,
+        bpm: 120,
+        audioLevel01: 0.85,
+        isPlaying: true,
+      });
+      seenMoves.add(pose.move);
+    }
+    assert.deepEqual(
+      Array.from(seenMoves),
+      ['side-step', 'two-arm-wave', 'spin', 'robot-arm-pops']
+    );
+  });
+
+  it('builds deterministic seeded playlist globe heap (72-120px desktop, 56-88px mobile, <=25% overlap) and upward parallax scroll float', () => {
+    const tracks = Array.from({ length: 30 }, (_, i) => ({ id: `globe-track-${i}` }));
+    const desktopHeapA = computeAuroraPlaylistGlobeHeap(tracks, false, 360);
+    const desktopHeapB = computeAuroraPlaylistGlobeHeap(tracks, false, 360);
+    const mobileHeap = computeAuroraPlaylistGlobeHeap(tracks, true, 300);
+
+    // Deterministic seeded layout
+    assert.deepEqual(desktopHeapA, desktopHeapB);
+    assert.equal(desktopHeapA.items.length, 30);
+    assert.ok(
+      desktopHeapA.items.every(
+        (g) => g.diameterPx >= 72 && g.diameterPx <= 120 && g.maxOverlapRatio <= 0.25
+      )
+    );
+    assert.ok(
+      mobileHeap.items.every(
+        (g) => g.diameterPx >= 56 && g.diameterPx <= 88 && g.maxOverlapRatio <= 0.25
+      )
+    );
+
+    // Small globes rise faster than large globes during scroll
+    const smallItem = { ...desktopHeapA.items[0], sizeNorm01: 0 };
+    const largeItem = { ...desktopHeapA.items[1], sizeNorm01: 1 };
+    const smallScroll = computeAuroraGlobeScrollTransform({
+      item: smallItem,
+      scrollTopPx: 40,
+      viewportHeightPx: 320,
+      scrollVelocityPx: 25,
+      settleBouncePhaseRad: 0,
+      isCurrent: false,
+    });
+    const largeScroll = computeAuroraGlobeScrollTransform({
+      item: largeItem,
+      scrollTopPx: 40,
+      viewportHeightPx: 320,
+      scrollVelocityPx: 25,
+      settleBouncePhaseRad: 0,
+      isCurrent: false,
+    });
+    assert.ok(smallScroll.translateYPx < largeScroll.translateYPx);
+  });
+
   it('keeps Aurora Deck CSS transform/opacity-only, pauses on data-aurora-active="false", and omits brand names', () => {
     const rootDir = process.cwd();
     const cssContent = fs.readFileSync(path.join(rootDir, 'src/themes/auroraDeck.css'), 'utf8');
@@ -203,3 +389,4 @@ describe('Aurora Deck Theme & Pure Logic Suite', () => {
     }
   });
 });
+

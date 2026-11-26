@@ -10,7 +10,13 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import type { TrackItem } from '../../utils/playerLogic';
+import {
+  parseLrcLyrics,
+  getActiveLyricIndex,
+  buildLrclibGetUrl,
+  type TrackItem,
+  type SyncedLyricLine,
+} from '../../utils/playerLogic';
 import type { DoubleTapHideArtBindings } from '../../hooks/useDoubleTapHideArt';
 import { usePlaybackSecond } from '../../utils/playbackStore';
 import { sharedAnimationClock } from '../../utils/animationClock';
@@ -23,9 +29,256 @@ import {
   computeWinampEqSplinePath,
   formatWinampTrackDuration,
   formatWinampLcdTime,
+  formatWinampArtist,
   buildWinampMarqueeText,
   sumPlaylistDurationSec,
 } from '../../utils/pcWinampLogic';
+
+/* ============================================================================
+   Winamp 3-Line Synced Lyrics Cache & Module (Part 3.2)
+   ============================================================================ */
+
+const WINAMP_LYRICS_STORAGE_PREFIX = 'maxyoutify_track_lyrics_v2_';
+const winampMemoryLyricsCache = new Map<string, SyncedLyricLine[]>();
+
+function readCachedWinampSyncedLyrics(trackId: string): SyncedLyricLine[] | null {
+  if (!trackId) return null;
+  if (winampMemoryLyricsCache.has(trackId)) {
+    return winampMemoryLyricsCache.get(trackId)!;
+  }
+  try {
+    const raw = window.localStorage.getItem(`${WINAMP_LYRICS_STORAGE_PREFIX}${trackId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as {
+      trackId?: string;
+      syncedLines?: SyncedLyricLine[];
+    };
+    if (parsed && parsed.trackId === trackId && Array.isArray(parsed.syncedLines)) {
+      winampMemoryLyricsCache.set(trackId, parsed.syncedLines);
+      return parsed.syncedLines;
+    }
+  } catch {
+    // ignore storage read error
+  }
+  return null;
+}
+
+export interface WinampLyricsBarModuleProps {
+  track: TrackItem;
+  isStandby: boolean;
+  poweredOff?: boolean;
+  compact?: boolean;
+}
+
+export const WinampLyricsBarModule: React.FC<WinampLyricsBarModuleProps> = React.memo(
+  ({ track, isStandby, poweredOff = false, compact = false }) => {
+    const elapsedSec = usePlaybackSecond();
+    const [syncedLines, setSyncedLines] = useState<SyncedLyricLine[]>([]);
+    const [isLoading, setIsLoading] = useState(false);
+
+    useEffect(() => {
+      if (isStandby || !track || !track.id || track.id === 'standby-empty' || track.durationSec <= 0) {
+        setSyncedLines([]);
+        setIsLoading(false);
+        return;
+      }
+
+      const cached = readCachedWinampSyncedLyrics(track.id);
+      if (cached !== null) {
+        setSyncedLines(cached);
+        setIsLoading(false);
+        return;
+      }
+
+      let cancelled = false;
+      setIsLoading(true);
+
+      const loadLyrics = async () => {
+        let syncedLrc: string | null = null;
+        try {
+          const params = new URLSearchParams({
+            trackId: track.id,
+            track_name: track.title,
+            artist_name: track.artist,
+            album_name: track.album || '',
+            duration: String(Math.round(track.durationSec || 180)),
+          });
+          const res = await fetch(`/api/lyrics?${params.toString()}`);
+          if (res.ok) {
+            const data = (await res.json()) as { syncedLyrics?: string | null };
+            syncedLrc = data.syncedLyrics || null;
+          }
+        } catch {
+          try {
+            const directUrl = buildLrclibGetUrl({
+              trackName: track.title,
+              artistName: track.artist,
+              albumName: track.album || '',
+              durationSec: track.durationSec,
+            });
+            const directRes = await fetch(directUrl);
+            if (directRes.ok) {
+              const directData = (await directRes.json()) as { syncedLyrics?: string | null };
+              syncedLrc = directData.syncedLyrics || null;
+            }
+          } catch {
+            // ignore network error
+          }
+        }
+
+        if (cancelled) return;
+        const parsed = syncedLrc ? parseLrcLyrics(syncedLrc, track.durationSec) : [];
+        winampMemoryLyricsCache.set(track.id, parsed);
+        setSyncedLines(parsed);
+        setIsLoading(false);
+      };
+
+      void loadLyrics();
+      return () => {
+        cancelled = true;
+      };
+    }, [track, isStandby]);
+
+    const activeIdx = useMemo(() => {
+      if (syncedLines.length === 0) return -1;
+      return getActiveLyricIndex(syncedLines, elapsedSec);
+    }, [syncedLines, elapsedSec]);
+
+    let prevLineText = '· · ·';
+    let activeLineText = '♪  WAITING FOR TRACK...  ♪';
+    let nextLineText = '· · ·';
+
+    if (poweredOff) {
+      activeLineText = '♪  SYSTEM POWERED OFF  ♪';
+    } else if (isStandby || !track || track.id === 'standby-empty' || track.durationSec <= 0) {
+      activeLineText = '♪  WAITING FOR TRACK...  ♪';
+    } else if (isLoading) {
+      activeLineText = '♪  LOADING SYNCED LYRICS...  ♪';
+    } else if (syncedLines.length > 0 && activeIdx >= 0) {
+      prevLineText = activeIdx > 0 ? syncedLines[activeIdx - 1]?.text || '· · ·' : '♪ · · · ♪';
+      activeLineText = syncedLines[activeIdx]?.text || '♪ · · · ♪';
+      nextLineText =
+        activeIdx + 1 < syncedLines.length
+          ? syncedLines[activeIdx + 1]?.text || '· · ·'
+          : '♪ · · · ♪';
+    } else {
+      activeLineText = '♪  NO SYNCED LYRICS AVAILABLE  ♪';
+    }
+
+    return (
+      <div
+        id="winamp-lyrics-bar"
+        data-testid="winamp-lyrics-bar"
+        aria-label="Winamp 3-Line Synced Lyrics Bar"
+        style={{
+          background: 'linear-gradient(180deg, #26283B 0%, #3A3D58 100%)',
+          borderTop: '1px solid #6C708F',
+          borderLeft: '1px solid #6C708F',
+          borderRight: '1px solid #0D0E17',
+          borderBottom: '1px solid #0D0E17',
+          padding: '2px',
+          marginBottom: compact ? '2px' : '3px',
+        }}
+        className="w-full rounded-[1.5px] shrink-0 select-none"
+      >
+        {/* Recessed Pure-Black (#000000) 3-Line LCD Readout Bay */}
+        <div
+          data-testid="winamp-lyrics-lcd"
+          style={{
+            height: 'calc(3 * 1.4em + 10px)',
+            overflow: 'hidden',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'center',
+            gap: '2px',
+            padding: '5px 8px',
+            boxSizing: 'border-box',
+            backgroundColor: '#000000',
+            border: '1px solid #0D0E17',
+            boxShadow: 'inset 1px 1px 3px rgba(0, 0, 0, 0.95)',
+          }}
+          className="relative w-full font-mono text-[10.5px]"
+        >
+          {/* Line 1: Previous Lyric Line (#008F00, opacity 0.72) */}
+          <div
+            data-testid="winamp-lyric-line-prev"
+            style={{
+              color: poweredOff ? '#0F380F' : '#008F00',
+              opacity: 0.72,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+            className="w-full font-mono text-[10px] leading-[1.3] text-center"
+          >
+            {prevLineText}
+          </div>
+
+          {/* Line 2: Active Current Lyric Line (#00FF00, bold, glowing text-shadow) */}
+          <div
+            data-testid="winamp-lyric-line-active"
+            style={{
+              color: poweredOff ? '#144214' : '#00FF00',
+              textShadow: poweredOff ? 'none' : '0 0 6px rgba(0, 255, 0, 0.45)',
+              fontWeight: 700,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+            className="w-full font-mono text-[11px] font-bold leading-[1.3] text-center"
+          >
+            {activeLineText}
+          </div>
+
+          {/* Line 3: Upcoming Next Lyric Line (#008F00, opacity 0.72) */}
+          <div
+            data-testid="winamp-lyric-line-next"
+            style={{
+              color: poweredOff ? '#0F380F' : '#008F00',
+              opacity: 0.72,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+            className="w-full font-mono text-[10px] leading-[1.3] text-center"
+          >
+            {nextLineText}
+          </div>
+        </div>
+      </div>
+    );
+  }
+);
+WinampLyricsBarModule.displayName = 'WinampLyricsBarModule';
+
+export const WinampSongTitleBar: React.FC<{
+  marqueeText: string;
+  isPlaying: boolean;
+  poweredOff?: boolean;
+  compact?: boolean;
+}> = React.memo(({ marqueeText, isPlaying, poweredOff = false, compact = false }) => (
+  <div
+    id="winamp-song-title-bar"
+    data-testid="winamp-song-title-bar"
+    className={`w-full bg-[#000000] border border-[#0D0E17] px-1.5 py-[2.5px] overflow-hidden shrink-0 ${
+      compact ? 'mb-[2px]' : 'mb-[3px]'
+    }`}
+  >
+    <div
+      data-paused={!isPlaying || poweredOff ? 'true' : 'false'}
+      style={{ color: poweredOff ? '#144214' : '#00FF00' }}
+      className={`pcw-marquee-track font-mono ${
+        compact ? 'text-[8.5px]' : 'text-[9.5px]'
+      } font-bold leading-none`}
+    >
+      <span className="pr-4">{marqueeText}</span>
+      <span className="pr-4" aria-hidden="true">
+        {marqueeText}
+      </span>
+    </div>
+  </div>
+));
+WinampSongTitleBar.displayName = 'WinampSongTitleBar';
 
 /* ============================================================================
    Leaf Playback-Second Subcomponents (Isolate 1Hz re-renders from heavy UI)
@@ -95,16 +348,6 @@ const WinampMainSeekBar = React.memo<{
   );
 });
 WinampMainSeekBar.displayName = 'WinampMainSeekBar';
-
-const WinampCompactLcdTimer = React.memo(() => {
-  const elapsedSec = usePlaybackSecond();
-  return (
-    <div className="bg-[#000000] border border-[#0D0E17] px-1.5 py-[3px] font-mono text-[9.5px] font-bold text-[#00FF00] tabular-nums shrink-0 leading-none">
-      {formatWinampLcdTime(elapsedSec)}
-    </div>
-  );
-});
-WinampCompactLcdTimer.displayName = 'WinampCompactLcdTimer';
 
 const WinampLibraryTimeBox = React.memo<{ totalSec: number }>(({ totalSec }) => {
   const elapsedSec = usePlaybackSecond();
@@ -256,7 +499,7 @@ export const WinampThingerModule: React.FC<WinampThingerModuleProps> = React.mem
 WinampThingerModule.displayName = 'WinampThingerModule';
 
 /* ============================================================================
-   Upper-Left Window: WINAMP Main Deck (O A I D V, 320 kbps, EQ/PL, Transport)
+   Upper-Left Window: WINAMP Main Deck (3-Line Lyrics Bar + Song Title + Transport)
    ============================================================================ */
 
 interface WinampMainDeckModuleProps {
@@ -345,7 +588,23 @@ export const WinampMainDeckModule: React.FC<WinampMainDeckModuleProps> = React.m
         <span className="flex-1 h-[6px] pcw-winamp-ridges" />
       </div>
 
-      {/* LCD Readout Bay: O A I D V + Timer + 19-Band Spectrum | Marquee + 320 kbps + Vol/Bal + EQ/PL */}
+      {/* 3-Line Winamp-Themed Synced Lyrics Bar (Strictly Above Song Title Bar) */}
+      <WinampLyricsBarModule
+        track={track}
+        isStandby={isStandby}
+        poweredOff={poweredOff}
+        compact={compact}
+      />
+
+      {/* Song Title Bar (Directly Below 3-Line Lyrics Bar) */}
+      <WinampSongTitleBar
+        marqueeText={marqueeText}
+        isPlaying={isPlaying}
+        poweredOff={poweredOff}
+        compact={compact}
+      />
+
+      {/* LCD Readout Bay: O A I D V + Timer + 19-Band Spectrum | 320 kbps + Vol/Bal + EQ/PL */}
       <div
         className={`grid grid-cols-[auto_minmax(0,1fr)] gap-1.5 ${compact ? 'mb-[2px]' : 'mb-[4px]'}`}
       >
@@ -410,22 +669,6 @@ export const WinampMainDeckModule: React.FC<WinampMainDeckModuleProps> = React.m
             compact ? 'gap-[1.5px]' : 'gap-[3px]'
           }`}
         >
-          {/* Song Title Only Scrolling Marquee */}
-          <div className="bg-[#000000] border border-[#0D0E17] px-1.5 py-[2px] overflow-hidden">
-            <div
-              data-paused={!isPlaying || poweredOff ? 'true' : 'false'}
-              style={{ color: poweredOff ? '#144214' : '#00FF00' }}
-              className={`pcw-marquee-track font-mono ${
-                compact ? 'text-[8px]' : 'text-[9px]'
-              } font-bold leading-none`}
-            >
-              <span className="pr-4">{marqueeText}</span>
-              <span className="pr-4" aria-hidden="true">
-                {marqueeText}
-              </span>
-            </div>
-          </div>
-
           <div className="flex items-center justify-between gap-1 font-mono text-[7.5px] leading-none">
             <div className="flex items-center gap-[3px]">
               <span
@@ -510,65 +753,79 @@ export const WinampMainDeckModule: React.FC<WinampMainDeckModuleProps> = React.m
         />
       </div>
 
-      {/* Transport Buttons + SHUFFLE / REPEAT */}
+      {/* Enlarged Transport Buttons + SHUFFLE / REPEAT */}
       <div className="flex items-center justify-between gap-1">
-        <div className="flex items-center gap-[2px]">
+        <div className="flex-1 flex items-center gap-[3px]">
           <button
             type="button"
             onClick={onPrevious}
             aria-label="Previous"
-            className="pcw-winamp-btn w-[18px] h-[16px] flex items-center justify-center cursor-pointer"
+            className={`pcw-winamp-btn flex-1 ${
+              compact ? 'h-[20px]' : 'h-[22px]'
+            } flex items-center justify-center cursor-pointer`}
           >
-            <SkipBack className="w-2.5 h-2.5 fill-current" />
+            <SkipBack className="w-3 h-3 fill-current" />
           </button>
           <button
             type="button"
             onClick={onTogglePlay}
             aria-label="Play"
-            className="pcw-winamp-btn w-[18px] h-[16px] flex items-center justify-center text-[#00FF00] cursor-pointer"
+            className={`pcw-winamp-btn flex-1 ${
+              compact ? 'h-[20px]' : 'h-[22px]'
+            } flex items-center justify-center text-[#00FF00] cursor-pointer`}
           >
-            <Play className="w-2.5 h-2.5 fill-current" />
+            <Play className="w-3 h-3 fill-current" />
           </button>
           <button
             type="button"
             onClick={onTogglePlay}
             aria-label="Pause"
-            className="pcw-winamp-btn w-[18px] h-[16px] flex items-center justify-center cursor-pointer"
+            className={`pcw-winamp-btn flex-1 ${
+              compact ? 'h-[20px]' : 'h-[22px]'
+            } flex items-center justify-center cursor-pointer`}
           >
-            <Pause className="w-2.5 h-2.5 fill-current" />
+            <Pause className="w-3 h-3 fill-current" />
           </button>
           <button
             type="button"
             onClick={onStop}
             aria-label="Stop"
-            className="pcw-winamp-btn w-[18px] h-[16px] flex items-center justify-center cursor-pointer"
+            className={`pcw-winamp-btn flex-1 ${
+              compact ? 'h-[20px]' : 'h-[22px]'
+            } flex items-center justify-center cursor-pointer`}
           >
-            <Square className="w-2 h-2 fill-current" />
+            <Square className="w-2.5 h-2.5 fill-current" />
           </button>
           <button
             type="button"
             onClick={onNext}
             aria-label="Next"
-            className="pcw-winamp-btn w-[18px] h-[16px] flex items-center justify-center cursor-pointer"
+            className={`pcw-winamp-btn flex-1 ${
+              compact ? 'h-[20px]' : 'h-[22px]'
+            } flex items-center justify-center cursor-pointer`}
           >
-            <SkipForward className="w-2.5 h-2.5 fill-current" />
+            <SkipForward className="w-3 h-3 fill-current" />
           </button>
           <button
             type="button"
             onClick={onOpenSpotifyModal}
             aria-label="Open Playlist / Eject"
-            className="pcw-winamp-btn w-[18px] h-[16px] flex items-center justify-center text-[8px] font-bold cursor-pointer"
+            className={`pcw-winamp-btn w-[22px] ${
+              compact ? 'h-[20px]' : 'h-[22px]'
+            } flex items-center justify-center text-[9px] font-bold cursor-pointer shrink-0`}
           >
             ⏏
           </button>
         </div>
 
-        <div className="flex items-center gap-[2px]">
+        <div className="flex items-center gap-[2px] shrink-0">
           <button
             type="button"
             data-active={shuffleEnabled ? 'true' : 'false'}
             onClick={onToggleShuffle}
-            className={`pcw-winamp-btn h-[16px] px-1 font-mono text-[7px] font-bold cursor-pointer ${
+            className={`pcw-winamp-btn ${
+              compact ? 'h-[20px]' : 'h-[22px]'
+            } px-1 font-mono text-[7px] font-bold cursor-pointer ${
               shuffleEnabled ? 'text-[#00FF00]' : 'text-[#9EA3B8]'
             }`}
           >
@@ -578,7 +835,9 @@ export const WinampMainDeckModule: React.FC<WinampMainDeckModuleProps> = React.m
             type="button"
             data-active={repeatOne ? 'true' : 'false'}
             onClick={onToggleRepeatOne}
-            className={`pcw-winamp-btn h-[16px] px-1 font-mono text-[7px] font-bold cursor-pointer ${
+            className={`pcw-winamp-btn ${
+              compact ? 'h-[20px]' : 'h-[22px]'
+            } px-1 font-mono text-[7px] font-bold cursor-pointer ${
               repeatOne ? 'text-[#00FF00]' : 'text-[#9EA3B8]'
             }`}
           >
@@ -1080,61 +1339,68 @@ export const WinampCompactTransportBar: React.FC<WinampCompactTransportBarProps>
     data-no-drawer-swipe="true"
     aria-label="Compact Winamp Transport Bar"
     style={{
-      paddingBottom: 'max(5px, env(safe-area-inset-bottom, 0px))',
+      position: 'fixed',
+      bottom: 'env(safe-area-inset-bottom, 0px)',
+      left: 0,
+      right: 0,
+      width: '100%',
+      zIndex: 60,
+      paddingBottom: '5px',
     }}
-    className="pcw-winamp-chassis w-full max-w-full min-w-0 px-[6px] pt-[5px] rounded-[2px] flex items-center justify-between gap-1.5 flex-nowrap shrink-0 select-none"
+    className="pcw-winamp-chassis w-full max-w-full min-w-0 px-[8px] pt-[5px] rounded-[2px] flex items-center justify-center shrink-0 select-none"
   >
-    {/* Left: Thumb-Sized Beveled Winamp Transport Keys (prev / play-pause / next / stop) */}
-    <div className="flex-1 flex items-center justify-between gap-[4px] min-w-0">
+    {/* Centered Enlarged Thumb-Friendly Transport Buttons (Prev, Play/Pause, Next, Stop) — No Time Counter */}
+    <div className="w-full flex items-center justify-center gap-2 min-w-0">
       <button
         type="button"
         onClick={onPrevious}
         aria-label="Previous track"
-        className="pcw-winamp-btn flex-1 min-h-[40px] min-w-[44px] px-2 flex items-center justify-center cursor-pointer"
+        style={{ minHeight: '48px', maxWidth: '96px' }}
+        className="pcw-winamp-btn flex-1 h-[48px] px-2 flex items-center justify-center cursor-pointer"
       >
-        <SkipBack className="w-4 h-4 fill-current" />
+        <SkipBack className="w-5 h-5 fill-current" />
       </button>
       <button
         type="button"
         onClick={onTogglePlay}
         aria-label={isPlaying ? 'Pause' : 'Play'}
-        className="pcw-winamp-btn flex-1 min-h-[40px] min-w-[48px] px-2 flex items-center justify-center text-[#00FF00] cursor-pointer"
+        style={{ minHeight: '48px', maxWidth: '96px' }}
+        className="pcw-winamp-btn flex-1 h-[48px] px-2 flex items-center justify-center text-[#00FF00] cursor-pointer"
       >
         {isPlaying ? (
-          <Pause className="w-4 h-4 fill-current" />
+          <Pause className="w-5 h-5 fill-current" />
         ) : (
-          <Play className="w-4 h-4 fill-current" />
+          <Play className="w-5 h-5 fill-current" />
         )}
       </button>
       <button
         type="button"
         onClick={onNext}
         aria-label="Next track"
-        className="pcw-winamp-btn flex-1 min-h-[40px] min-w-[44px] px-2 flex items-center justify-center cursor-pointer"
+        style={{ minHeight: '48px', maxWidth: '96px' }}
+        className="pcw-winamp-btn flex-1 h-[48px] px-2 flex items-center justify-center cursor-pointer"
       >
-        <SkipForward className="w-4 h-4 fill-current" />
+        <SkipForward className="w-5 h-5 fill-current" />
       </button>
       <button
         type="button"
         onClick={onStop}
         aria-label="Stop"
-        className="pcw-winamp-btn min-h-[40px] w-[42px] flex items-center justify-center cursor-pointer shrink-0"
+        style={{ minHeight: '48px', maxWidth: '96px' }}
+        className="pcw-winamp-btn flex-1 h-[48px] px-2 flex items-center justify-center cursor-pointer"
       >
-        <Square className="w-3.5 h-3.5 fill-current" />
+        <Square className="w-[18px] h-[18px] fill-current" />
       </button>
-    </div>
-
-    {/* Right: Segmented LCD Timer (EQ button & mini visualizer unmounted in mobile portrait) */}
-    <div className="shrink-0 flex items-center">
-      <WinampCompactLcdTimer />
     </div>
   </section>
 ));
 WinampCompactTransportBar.displayName = 'WinampCompactTransportBar';
 
 /* ============================================================================
-   Bottom Full-Width Dock: WINAMP LIBRARY (Search, #0000FF Highlight, Titles Only)
+   WINAMP LIBRARY (Search, #0000FF Highlight, # | Title | Artist | Time Grid)
    ============================================================================ */
+
+const WINAMP_PLAYLIST_GRID_TEMPLATE = '30px minmax(0, 1fr) clamp(72px, 11ch, 96px) 44px';
 
 interface WinampPlaylistRowProps {
   track: TrackItem;
@@ -1152,15 +1418,29 @@ const WinampPlaylistRow = React.memo<WinampPlaylistRowProps>(
       data-testid={`pcw-playlist-row-${displayIdx}`}
       onClick={() => onSelect(track.id)}
       style={{
+        gridTemplateColumns: WINAMP_PLAYLIST_GRID_TEMPLATE,
         backgroundColor: isSelected ? '#0000FF' : 'transparent',
         color: isSelected ? '#FFFFFF' : '#00FF00',
       }}
-      className="w-full px-1.5 py-[2.5px] flex items-center justify-between gap-2 text-left font-mono text-[10.5px] leading-[1.3] hover:bg-[#101838] cursor-pointer"
+      className="w-full px-1.5 py-[2.5px] grid items-center gap-1.5 text-left font-mono text-[10.5px] leading-[1.3] hover:bg-[#101838] cursor-pointer"
     >
-      <span className="truncate">
-        {displayIdx + 1}. {track.title}
+      <span data-testid="winamp-playlist-index-cell" className="tabular-nums truncate text-left">
+        {displayIdx + 1}.
       </span>
-      <span className="shrink-0 tabular-nums">
+      <span data-testid="winamp-playlist-title-cell" className="truncate text-left">
+        {track.title}
+      </span>
+      <span
+        data-testid="winamp-playlist-artist-cell"
+        title={track.artist}
+        className="winamp-playlist-artist-cell truncate text-left opacity-90"
+      >
+        {formatWinampArtist(track.artist)}
+      </span>
+      <span
+        data-testid="winamp-playlist-time-cell"
+        className="shrink-0 tabular-nums text-right"
+      >
         {formatWinampTrackDuration(track.durationSec)}
       </span>
     </button>
@@ -1373,32 +1653,36 @@ export const WinampPlaylistModule: React.FC<WinampPlaylistModuleProps> = React.m
         </div>
       </div>
 
-      {/* Thin Header Row */}
-      <div className="bg-[#11131C] border-b border-[#2B2F44] px-1.5 py-1 flex items-center justify-between font-mono text-[9px] font-bold text-[#E6C245] shrink-0 select-none">
+      {/* 4-Column Sortable Header Row (# | Title | Artist | Time) */}
+      <div
+        data-testid="winamp-playlist-header"
+        style={{ gridTemplateColumns: WINAMP_PLAYLIST_GRID_TEMPLATE }}
+        className="bg-[#11131C] border-b border-[#2B2F44] px-1.5 py-1 grid items-center gap-1.5 font-mono text-[9px] font-bold text-[#E6C245] shrink-0 select-none"
+      >
+        <span className="text-left">#</span>
         <button
           type="button"
           onClick={() => handleHeaderClick('title')}
           className="flex items-center gap-1 hover:text-white cursor-pointer truncate text-left"
         >
-          <span># Title</span>
+          <span>Title</span>
           {sortKey === 'title' && <span>{sortDir === 'asc' ? '▲' : '▼'}</span>}
         </button>
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => handleHeaderClick('artist')}
-            className="hover:text-white cursor-pointer hidden sm:inline-block"
-          >
-            Artist {sortKey === 'artist' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
-          </button>
-          <button
-            type="button"
-            onClick={() => handleHeaderClick('duration')}
-            className="hover:text-white cursor-pointer tabular-nums"
-          >
-            Time {sortKey === 'duration' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => handleHeaderClick('artist')}
+          className="flex items-center gap-0.5 hover:text-white cursor-pointer truncate text-left"
+        >
+          <span>Artist</span>
+          {sortKey === 'artist' && <span>{sortDir === 'asc' ? '▲' : '▼'}</span>}
+        </button>
+        <button
+          type="button"
+          onClick={() => handleHeaderClick('duration')}
+          className="hover:text-white cursor-pointer tabular-nums text-right"
+        >
+          Time {sortKey === 'duration' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
+        </button>
       </div>
 
       {/* Black High-Contrast Monospaced Song-Titles-Only Listing (#0000FF Selection Highlight) */}

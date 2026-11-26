@@ -162,13 +162,26 @@
     display: flex !important;
     visibility: visible !important;
     opacity: 1 !important;
-    aspect-ratio: 1.18 / 1;
-    height: 100%;
-    width: auto;
-    max-width: 92vw;
+    width: 100% !important;
+    max-width: calc(100vw - 16px) !important;
+    height: auto !important;
+    aspect-ratio: 1.12 / 1 !important;
+    margin: 0 auto !important;
     min-width: 170px;
     min-height: 140px;
     flex-shrink: 0;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 580px) {
+  [data-theme="pc-winamp"] #winamp-playlist-module {
+    display: flex !important;
+    visibility: visible !important;
+  }
+
+  [data-theme="pc-winamp"] .pcw-rig-height-match {
+    height: min(98cqh, calc((100cqw - 12px) / 1.5));
+    gap: 6px;
   }
 }
 

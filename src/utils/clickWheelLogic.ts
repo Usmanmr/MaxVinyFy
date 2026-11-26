@@ -206,7 +206,7 @@ export function getClickWheelTrackChangePose(phase: ClickWheelTrackChangePhase):
 }
 
 export type ClickWheelGenerationId = 'gen1' | 'gen2' | 'gen3' | 'nano';
-export type ClickWheelGen3Finish = 'black' | 'white' | 'official-white';
+export type ClickWheelGen3Finish = 'black' | 'white' | 'official-white' | 'classic-black-red';
 export type NanoColorwayId =
   | 'silver'
   | 'graphite'
@@ -456,6 +456,13 @@ export function saveClickWheelGeneration(
   return normalized;
 }
 
+export function normalizeGen3Finish(raw?: string | null): ClickWheelGen3Finish {
+  if (raw === 'official-white') return 'official-white';
+  if (raw === 'white') return 'white';
+  if (raw === 'classic-black-red' || raw === 'black-red') return 'classic-black-red';
+  return 'black';
+}
+
 export function loadSavedGen3Finish(
   storage?: Pick<Storage, 'getItem'> | null
 ): ClickWheelGen3Finish {
@@ -468,8 +475,7 @@ export function loadSavedGen3Finish(
   if (!targetStorage) return 'black';
   try {
     const raw = targetStorage.getItem(CLICK_WHEEL_GEN3_FINISH_STORAGE_KEY);
-    if (raw === 'official-white') return 'official-white';
-    return raw === 'white' ? 'white' : 'black';
+    return normalizeGen3Finish(raw);
   } catch {
     return 'black';
   }
@@ -479,12 +485,7 @@ export function saveGen3Finish(
   finish: ClickWheelGen3Finish,
   storage?: Pick<Storage, 'setItem'> | null
 ): ClickWheelGen3Finish {
-  const normalized: ClickWheelGen3Finish =
-    finish === 'official-white'
-      ? 'official-white'
-      : finish === 'white'
-        ? 'white'
-        : 'black';
+  const normalized = normalizeGen3Finish(finish);
   const targetStorage =
     storage !== undefined
       ? storage
@@ -499,6 +500,28 @@ export function saveGen3Finish(
     }
   }
   return normalized;
+}
+
+export function stepClickWheelGenerationByVerticalSwipe(
+  current: ClickWheelGenerationId,
+  deltaY: number,
+  deltaX: number
+): { nextGeneration: ClickWheelGenerationId; direction: 'up' | 'down' } | null {
+  if (!Number.isFinite(deltaY) || !Number.isFinite(deltaX)) return null;
+  if (Math.abs(deltaY) < 40 || Math.abs(deltaY) <= Math.abs(deltaX) * 1.4) {
+    return null;
+  }
+  const curIdx = CLICK_WHEEL_GENERATION_ORDER.indexOf(current);
+  const safeIdx = curIdx >= 0 ? curIdx : 0;
+  const direction = deltaY < 0 ? 'up' : 'down';
+  const nextIdx =
+    direction === 'up'
+      ? (safeIdx + 1) % CLICK_WHEEL_GENERATION_ORDER.length
+      : (safeIdx - 1 + CLICK_WHEEL_GENERATION_ORDER.length) % CLICK_WHEEL_GENERATION_ORDER.length;
+  return {
+    nextGeneration: CLICK_WHEEL_GENERATION_ORDER[nextIdx],
+    direction,
+  };
 }
 
 export function normalizeNanoColor(raw?: string | null): NanoColorwayId {
@@ -884,9 +907,17 @@ export const DOCK_COLORWAY_FINISH_OPTIONS: readonly ClickWheelGen3Finish[] = [
   'official-white',
   'white',
   'black',
+  'classic-black-red',
 ] as const;
 export const DOCK_SIDE_SLIT_HEIGHT_RATIO = 0.5;
-export const IMAC_DOCK_APP_IDS = ['finder', 'launchpad', 'youtube', 'spotify', 'prefs'] as const;
+export const IMAC_DOCK_APP_IDS = [
+  'finder',
+  'launchpad',
+  'photos',
+  'youtube',
+  'spotify',
+  'prefs',
+] as const;
 
 /**
  * Deterministic-yet-varied pseudo-random index picker seeded by playlist ID/length so
